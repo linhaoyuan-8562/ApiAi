@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">ApiAI 模拟测试版</string>
+    <string name="brand">ApiAI</string>
+    <string name="mock_notice">模拟测试版 · 仅限本地体验</string>
+    <string name="no_provider">暂无可用的真实服务</string>
+</resources>
