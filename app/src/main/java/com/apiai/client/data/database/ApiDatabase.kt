@@ -1,0 +1,129 @@
+package com.apiai.client.data.database
+
+import androidx.room.*
+import kotlinx.coroutines.flow.Flow
+
+@Entity(tableName = "conversation", indices = [Index("updatedAt")])
+internal data class Conversation(
+    @PrimaryKey val id: String,
+    val title: String,
+    val providerId: String,
+    val credentialId: String?,
+    val modelId: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val draft: String = "",
+)
+
+@Entity(
+    tableName = "message",
+    foreignKeys = [ForeignKey(Conversation::class, ["id"], ["conversationId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("conversationId", "sequence", unique = true)],
+)
+internal data class Message(
+    @PrimaryKey val id: String,
+    val conversationId: String,
+    val sequence: Long,
+    val role: String,
+    val approvedText: String,
+    val state: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Entity(
+    tableName = "generation",
+    foreignKeys = [
+        ForeignKey(Conversation::class, ["id"], ["conversationId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(Message::class, ["id"], ["assistantMessageId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("conversationId"), Index("assistantMessageId")],
+)
+internal data class Generation(
+    @PrimaryKey val requestId: String,
+    val conversationId: String,
+    val assistantMessageId: String,
+    val modelId: String,
+    val state: String,
+    val startedAt: Long,
+    val finishedAt: Long? = null,
+    val finishReason: String? = null,
+    val usageInput: Int? = null,
+    val usageOutput: Int? = null,
+    val errorCategory: String? = null,
+)
+
+@Entity(tableName = "connection")
+internal data class Connection(
+    @PrimaryKey val id: String,
+    val providerId: String,
+    val aliasLabel: String,
+    val secretRef: String,
+    val status: String,
+    val verifiedAt: Long?,
+    val policyVersion: String,
+)
+
+@Entity(
+    tableName = "model_cache",
+    primaryKeys = ["connectionId", "modelId"],
+    foreignKeys = [ForeignKey(Connection::class, ["id"], ["connectionId"], onDelete = ForeignKey.CASCADE)],
+)
+internal data class CachedModel(
+    val connectionId: String,
+    val modelId: String,
+    val label: String,
+    val capabilityJson: String,
+    val limitJson: String,
+    val lifecycle: String,
+    val fetchedAt: Long,
+)
+
+@Dao
+internal interface ClientDao {
+    @Query("SELECT * FROM connection ORDER BY verifiedAt DESC, id")
+    fun connections(): Flow<List<Connection>>
+
+    @Query("SELECT * FROM connection WHERE id = :id")
+    suspend fun connection(id: String): Connection?
+
+    @Upsert suspend fun save(connection: Connection)
+
+    @Query("DELETE FROM connection WHERE id = :id")
+    suspend fun disconnect(id: String)
+
+    @Query("SELECT * FROM conversation WHERE instr(lower(title), lower(:term)) > 0 ORDER BY updatedAt DESC, id LIMIT :limit")
+    fun history(term: String, limit: Int): Flow<List<Conversation>>
+
+    @Query("SELECT * FROM conversation WHERE id = :id")
+    suspend fun conversation(id: String): Conversation?
+
+    @Query("SELECT * FROM conversation WHERE id = :id")
+    fun observe(id: String?): Flow<Conversation?>
+
+    @Insert suspend fun insert(conversation: Conversation)
+
+    @Query("UPDATE conversation SET title = :title, updatedAt = :now WHERE id = :id")
+    suspend fun rename(id: String, title: String, now: Long)
+
+    @Query("UPDATE conversation SET draft = :text WHERE id = :id")
+    suspend fun draft(id: String, text: String)
+
+    @Query("DELETE FROM conversation WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("DELETE FROM conversation")
+    suspend fun clearHistory()
+
+    @Query("DELETE FROM connection")
+    suspend fun clearConnections()
+}
+
+@Database(
+    entities = [Conversation::class, Message::class, Generation::class, Connection::class, CachedModel::class],
+    version = 1,
+    exportSchema = true,
+)
+internal abstract class ApiDatabase : RoomDatabase() {
+    abstract fun client(): ClientDao
+}

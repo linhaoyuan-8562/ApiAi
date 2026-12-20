@@ -12,3 +12,7 @@
 - SHA-256 核对通过：Gradle 发行包见 wrapper.properties，Wrapper JAR 为 81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f。
 - adb devices 无设备。connectedDebugAndroidTest、GitHub Actions、真机、正式签名、安装覆盖、A12/A13 均未验证。
 - 修正 Kotlin 默认 JVM 21 与 Java 17 不一致后，标准命令加 :app:assembleDebugAndroidTest 通过（2m31s）。3/3 MockProvider 单测通过，Lint 0 错误、11 警告（版本与图标），Debug APK 9,773,524 字节，aapt dump permissions 未见 INTERNET 或安装权限。设备测试仅编译。
+
+## S1
+
+标准命令加 :app:assembleDebugAndroidTest 通过。2m04s，5/5 单测通过，Lint 0 错误、20 警告。A06/A07 部分覆盖：Robolectric API 35 关闭重开、标题检索、草稿与偏好恢复、连接移除后历史保留、清除数据；JVM 合成密文 IV 与身份绑定。Keystore 真机与设备 schema 基线测试未执行；仅有 v1，暂无跨版本迁移。
