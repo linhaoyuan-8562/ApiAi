@@ -61,4 +61,13 @@
     <string name="welcome">想聊点什么？</string>
     <string name="stopped_notice">已请求停止，服务方可能已计费。</string>
     <string name="start_demo">本地模拟 · 预设回复</string>
+    <string name="models">选择模拟模型</string>
+    <string name="refresh">刷新目录</string>
+    <string name="stale">缓存已过期，请刷新目录</string>
+    <string name="no_models">暂无可用文字模型</string>
+    <string name="retired">原模型已不可用，请选择其他模型新建会话。</string>
+    <string name="text_only">文字 · 最终审核后显示</string>
+    <string name="refresh_error">刷新失败，显示上次保存的目录</string>
+    <string name="refreshed">模型目录已刷新</string>
+    <string name="stop_refresh">取消刷新</string>
 </resources>

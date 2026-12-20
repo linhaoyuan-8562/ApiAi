@@ -17,7 +17,7 @@ class MockProviderTest {
     private val provider = MockProvider()
 
     private suspend fun request() = ChatRequest(
-        "mock", "connection", provider.catalog().single(), "session", "request", emptyList(), "合成输入",
+        "mock", "connection", provider.catalog().first(), "session", "request", emptyList(), "合成输入",
     )
 
     @Test fun onlySyntheticOutputAfterReview() = runTest {

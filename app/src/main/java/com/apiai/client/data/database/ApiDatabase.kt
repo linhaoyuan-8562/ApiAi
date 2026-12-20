@@ -79,6 +79,8 @@ internal data class CachedModel(
     val fetchedAt: Long,
 )
 
+internal fun CachedModel.expired(now: Long) = now - fetchedAt >= 86_400_000L || now < fetchedAt
+
 @Dao
 internal interface ClientDao {
     @Insert suspend fun insert(message: Message)
@@ -113,6 +115,14 @@ internal interface ClientDao {
 
     @Query("SELECT * FROM connection WHERE id = :id")
     suspend fun connection(id: String): Connection?
+
+    @Query("SELECT * FROM model_cache WHERE connectionId = :id ORDER BY modelId")
+    fun models(id: String): Flow<List<CachedModel>>
+
+    @Query("DELETE FROM model_cache WHERE connectionId = :id")
+    suspend fun clearModels(id: String)
+
+    @Insert suspend fun cache(rows: List<CachedModel>)
 
     @Upsert suspend fun save(connection: Connection)
 

@@ -28,6 +28,8 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun Chat(vm: ClientViewModel, go: (String) -> Unit) {
+    val models by vm.models.collectAsStateWithLifecycle()
+    val selectedConnection by vm.active.collectAsStateWithLifecycle()
     val conversation by vm.current.collectAsStateWithLifecycle()
     val active by vm.generating.collectAsStateWithLifecycle()
     val connections by vm.connections.collectAsStateWithLifecycle()
@@ -36,7 +38,9 @@ internal fun Chat(vm: ClientViewModel, go: (String) -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Link(R.string.history) { go("history") }
-            Link(R.string.new_chat) { vm.newChat { go("chat") } }
+            Link(R.string.new_chat) {
+                if (selectedConnection == null) go("providers") else vm.newChat { go("chat") }
+            }
             Link(R.string.settings) { go("settings") }
         }
         if (row == null) {
@@ -47,14 +51,17 @@ internal fun Chat(vm: ClientViewModel, go: (String) -> Unit) {
             val list = messages.filter { it.conversationId == row.id }
             val state = rememberLazyListState()
             val scope = rememberCoroutineScope()
-            val connected = connections.any { it.id == row.credentialId }
+            val model = models.find { it.connectionId == row.credentialId && it.modelId == row.modelId }
+            val connected = connections.any { it.id == row.credentialId } && model != null
             val editable = connected && active == null
             val last = list.firstOrNull()
             var draft by remember { mutableStateOf(row.draft) }
             LaunchedEffect(row.draft, active) {
                 if (row.draft.isEmpty() && active == null && last?.state == "COMPLETED") draft = ""
             }
-            Text(stringResource(R.string.start_demo), color = MaterialTheme.colorScheme.primary)
+            TextButton(onClick = { go(if (selectedConnection == null) "providers" else "models") }) {
+                Text(model?.label ?: stringResource(R.string.models))
+            }
             if (list.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(stringResource(R.string.welcome), style = MaterialTheme.typography.headlineSmall)

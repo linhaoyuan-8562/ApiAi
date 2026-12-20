@@ -57,6 +57,39 @@ internal class ClientViewModel(app: Application) : AndroidViewModel(app) {
     val theme = prefs.appearance.state(Appearance.SYSTEM)
     val connections = dao.connections().state(emptyList())
     val active = prefs.activeConnection.state(null)
+    val models = active.flatMapLatest { id ->
+        if (id == null) flowOf(emptyList()) else dao.models(id)
+    }.state(emptyList())
+    val selected = active.flatMapLatest { id ->
+        if (id == null) flowOf(null) else prefs.model(id)
+    }.state(null)
+    private var refreshJob: Job? = null
+    val refreshing = MutableStateFlow(false)
+    val refreshFailed = MutableStateFlow<String?>(null)
+
+    fun refresh() {
+        val id = active.value ?: return
+        if (refreshJob?.isActive == true) {
+            refreshJob?.cancel()
+            return
+        }
+        refreshJob = viewModelScope.launch {
+            refreshing.value = true
+            try {
+                repo.refresh(id)
+                refreshFailed.value = null
+                notice.emit(R.string.refreshed)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                refreshFailed.value = id
+            } finally {
+                refreshing.value = false
+            }
+        }
+    }
+
+    fun choose(model: String, done: () -> Unit) = action { repo.create(model); done() }
     val current = prefs.lastConversation.flatMapLatest { dao.observe(it) }.state(null)
     private val query = MutableStateFlow("" to 50)
     val history = query.flatMapLatest { (text, count) -> dao.history(text, count) }.state(emptyList())
@@ -114,8 +147,12 @@ internal class ClientViewModel(app: Application) : AndroidViewModel(app) {
         if (generating.value?.let { dao.conversation(it)?.credentialId } == id) engine.stopAndWait()
         repo.remove(id)
     }
-    fun select(id: String) = action { check(repo.verified(id)); prefs.select(id) }
-    fun verify(id: String) = action { check(repo.verified(id)); notice.emit(R.string.verified) }
+    fun select(id: String, done: () -> Unit) = action {
+        check(repo.verified(id))
+        prefs.select(id)
+        done()
+    }
+    fun verify(id: String) = action { repo.revalidate(id); notice.emit(R.string.verified) }
     fun newChat(done: () -> Unit) = action { repo.create(); done() }
     fun open(id: String, done: () -> Unit) = action { prefs.open(id); done() }
     fun rename(id: String, title: String) = action {

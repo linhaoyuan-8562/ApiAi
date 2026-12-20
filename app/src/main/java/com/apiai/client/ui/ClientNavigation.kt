@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.apiai.client.data.database.expired
 import com.apiai.client.BuildConfig
 import com.apiai.client.R
 import com.apiai.client.data.repository.Appearance
@@ -63,6 +64,7 @@ internal fun ClientNavigation(vm: ClientViewModel) {
                 composable("chat") { Chat(vm, ::go) }
                 composable("history") { History(vm, ::go) }
                 composable("settings") { Settings(vm, ::go) }
+                composable("models") { Models(vm, ::go) }
                 composable("providers") { Providers(vm, ::go) }
             }
         }
@@ -164,6 +166,34 @@ private fun Settings(vm: ClientViewModel, go: (String) -> Unit) {
 }
 
 @Composable
+private fun Models(vm: ClientViewModel, go: (String) -> Unit) {
+    val active by vm.active.collectAsStateWithLifecycle()
+    val models by vm.models.collectAsStateWithLifecycle()
+    val selected by vm.selected.collectAsStateWithLifecycle()
+    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+    val failed by vm.refreshFailed.collectAsStateWithLifecycle()
+    val rows = models.filter { it.connectionId == active }
+    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Text(stringResource(R.string.models), style = MaterialTheme.typography.titleLarge) }
+        item { Link(if (refreshing) R.string.stop_refresh else R.string.refresh, vm::refresh) }
+        if (active == null) item { Link(R.string.providers) { go("providers") } }
+        else if (failed == active) item { Text(stringResource(R.string.refresh_error)) }
+        if (rows.any { it.expired(System.currentTimeMillis()) }) item { Text(stringResource(R.string.stale)) }
+        if (rows.isEmpty()) item { Text(stringResource(R.string.no_models)) }
+        if (selected != null && rows.none { it.modelId == selected }) item { Text(stringResource(R.string.retired)) }
+        items(rows, key = { it.modelId }) { model ->
+            Card(modifier = Modifier.fillMaxWidth(), onClick = { vm.choose(model.modelId) { go("chat") } }) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(model.label, style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.text_only))
+                    if (model.modelId == selected) Text(stringResource(R.string.current))
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun Providers(vm: ClientViewModel, go: (String) -> Unit) {
     val connections by vm.connections.collectAsStateWithLifecycle()
     val active by vm.active.collectAsStateWithLifecycle()
@@ -175,7 +205,8 @@ private fun Providers(vm: ClientViewModel, go: (String) -> Unit) {
             Text(row.aliasLabel)
             if (row.id == active) Text(stringResource(R.string.current))
             FlowRow {
-                if (row.id != active) Link(R.string.select) { vm.select(row.id) }
+                if (row.id != active) Link(R.string.select) { vm.select(row.id) { go("models") } }
+                else Link(R.string.models) { go("models") }
                 Link(R.string.verify) { vm.verify(row.id) }
                 Confirm(R.string.disconnect, R.string.keep_history) { vm.remove(row.id) }
             }

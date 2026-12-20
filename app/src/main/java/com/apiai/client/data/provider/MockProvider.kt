@@ -20,6 +20,8 @@ internal class MockProvider(
     private val outcome: Outcome = Outcome.APPROVE,
     private val failure: ProviderError = ProviderError.SERVER,
     private val interval: Long = 350,
+    private val permitted: Boolean = true,
+    private val directory: (() -> List<ModelDescriptor>)? = null,
 ) : ProviderAdapter {
     override val spec = ProviderSpec(
         providerId = "mock",
@@ -33,10 +35,11 @@ internal class MockProvider(
         checkedAt = System.currentTimeMillis(),
     )
 
-    override suspend fun validate() = spec.eligibility == Eligibility.APPROVED
+    override suspend fun validate() = permitted && spec.eligibility == Eligibility.APPROVED
 
-    override suspend fun catalog() = listOf(
-        ModelDescriptor("demo", "模拟文字", Capability.YES, Capability.NO, System.currentTimeMillis()),
+    override suspend fun catalog() = directory?.invoke() ?: listOf(
+        ModelDescriptor("demo", "模拟文字", Capability.YES, Capability.YES, System.currentTimeMillis()),
+        ModelDescriptor("demo-format", "模拟排版", Capability.YES, Capability.YES, System.currentTimeMillis()),
     )
 
     override fun chat(request: ChatRequest) = flow {
@@ -53,14 +56,19 @@ internal class MockProvider(
             emit(ProviderEvent.Failure(failure))
             return@flow
         }
-        val reply = if (request.history.isEmpty()) "这是本地模拟回复。"
+        val reply = if (request.model.modelId == "demo-format") {
+            "## 本地排版示例\n\n**合成文本**与公式 $" + "x^2 + y^2$ 。\n\n" +
+                "| 项目 | 状态 |\n|---|---|\n| 模拟 | 完成 |\n\n" +
+                "```kotlin\nval demo = true\n```"
+        } else if (request.history.isEmpty()) "这是本地模拟回复。"
             else "这是本地模拟回复。本次请求包含 ${request.history.size} 轮已完成对话。"
         val end = when (outcome) {
             Outcome.REFUSE -> "[FILTERED]"
             Outcome.DISCONNECT -> ""
             else -> "[DONE]"
         }
-        val frames = ": mock\r\ndata: $reply\r\n\r\ndata: $end\n\ndata: late\n\n"
+        val payload = reply.replace("\n", "\r\ndata: ")
+        val frames = ": mock\r\ndata: $payload\r\n\r\ndata: $end\n\ndata: late\n\n"
         val candidate = StringBuilder()
         val terminal = eventFrames(frames.byteInputStream()).firstOrNull { value ->
             when (value) {

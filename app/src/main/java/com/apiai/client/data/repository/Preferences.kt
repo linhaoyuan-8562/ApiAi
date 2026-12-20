@@ -16,6 +16,12 @@ internal class Preferences(context: Context) {
     private val last = stringPreferencesKey("lastConversationId")
     private val active = stringPreferencesKey("connectionId")
 
+    private fun modelKey(id: String) = stringPreferencesKey("model-$id")
+    fun model(id: String) = store.data.map { it[modelKey(id)] }
+    suspend fun choose(id: String, model: String?) {
+        store.edit { if (model == null) it.remove(modelKey(id)) else it[modelKey(id)] = model }
+    }
+
     val appearance = store.data.map { data ->
         Appearance.entries.find { it.name == data[theme] } ?: Appearance.SYSTEM
     }
