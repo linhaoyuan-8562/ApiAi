@@ -4,7 +4,8 @@
 
 - S0：初始化工程、导航、模拟契约和 CI，云端构建通过。
 - S1：Room v1、DataStore、模拟身份加密、离线历史与设置。
-- S2 → S3a → S4 → S5：待前序验证。
+- S2：模拟事件分帧、审核后提交、聊天状态机、会话上下文、停止和最近一轮替换。
+- S3a → S4 → S5：待前序验证。
 - S3b：BLOCKED，见 provider-review.md。
 
 公开库 origin 为 linhaoyuan-8562/ApiAi，初次检查无提交。云端 work 分支独立开发。Git 2.56.1，GitHub 连接显示 push 权限，未验证工作流写入及 Actions 配额。D08 许可证和版权主体尚待确认，依 AGENTS.md 暂缓公开推送。无设备连接，签名、正式发布与真机验收待授权或设备。

@@ -9,6 +9,9 @@ import com.apiai.client.data.database.ApiDatabase
 import com.apiai.client.data.provider.MockProvider
 import com.apiai.client.data.repository.*
 import com.apiai.client.data.secrets.PrivateStore
+import com.apiai.client.domain.engine.ChatEngine
+import com.apiai.client.domain.engine.Mode
+import com.apiai.client.domain.model.ProviderError
 import java.io.File
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -25,6 +28,30 @@ internal class ClientViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = container.client
     private val dao = repo.dao
     private val prefs = repo.prefs
+    private val engine = ChatEngine(repo, viewModelScope)
+    val generating = engine.active
+    private val page = MutableStateFlow(50)
+    val messages = prefs.lastConversation.flatMapLatest { id ->
+        page.value = 50
+        if (id == null) flowOf(emptyList()) else page.flatMapLatest { dao.messages(id, it) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun earlier() { page.update { it + 50 } }
+
+    private var draftWrite: Job? = null
+    fun draft(id: String, text: String) {
+        val previous = draftWrite
+        draftWrite = viewModelScope.launch {
+            previous?.join()
+            dao.draft(id, text)
+        }
+    }
+
+    fun send(id: String, text: String, mode: Mode = Mode.SEND, expected: String? = null) = action {
+        draftWrite?.join()
+        check(engine.send(id, text, mode, expected))
+    }
+    fun stop() = engine.stop()
     private fun <T> Flow<T>.state(initial: T) = stateIn(viewModelScope, SharingStarted.Eagerly, initial)
 
     val theme = prefs.appearance.state(Appearance.SYSTEM)
@@ -40,7 +67,24 @@ internal class ClientViewModel(app: Application) : AndroidViewModel(app) {
     val start = MutableStateFlow<String?>(null)
 
     init {
+        viewModelScope.launch { engine.trimmed.collect { notice.emit(R.string.trimmed) } }
+        viewModelScope.launch {
+            engine.errors.collect {
+                notice.emit(when (it) {
+                    ProviderError.AUTH -> R.string.auth
+                    ProviderError.PERMISSION -> R.string.permission
+                    ProviderError.BALANCE -> R.string.balance
+                    ProviderError.RATE_LIMIT -> R.string.limit
+                    ProviderError.INVALID_REQUEST -> R.string.invalid
+                    ProviderError.OFFLINE -> R.string.offline
+                    ProviderError.TIMEOUT -> R.string.timeout
+                    ProviderError.SERVER -> R.string.server
+                    ProviderError.INTERRUPTED -> R.string.interrupted
+                })
+            }
+        }
         action {
+            engine.recover()
             start.value = if (prefs.lastConversation.first()?.let { dao.conversation(it) } != null) {
                 "chat"
             } else if (prefs.activeConnection.first()?.let { dao.connection(it) } != null) {
@@ -66,7 +110,10 @@ internal class ClientViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun connect(done: () -> Unit) = action { repo.connect(); repo.create(); done() }
-    fun remove(id: String) = action { repo.remove(id) }
+    fun remove(id: String) = action {
+        if (generating.value?.let { dao.conversation(it)?.credentialId } == id) engine.stopAndWait()
+        repo.remove(id)
+    }
     fun select(id: String) = action { check(repo.verified(id)); prefs.select(id) }
     fun verify(id: String) = action { check(repo.verified(id)); notice.emit(R.string.verified) }
     fun newChat(done: () -> Unit) = action { repo.create(); done() }
@@ -75,8 +122,15 @@ internal class ClientViewModel(app: Application) : AndroidViewModel(app) {
         require(title.isNotBlank())
         dao.rename(id, title.trim(), System.currentTimeMillis())
     }
-    fun delete(id: String) = action { repo.delete(id) }
-    fun clear(all: Boolean, done: () -> Unit) = action { repo.clear(all); done() }
+    fun delete(id: String) = action {
+        if (generating.value == id) engine.stopAndWait()
+        repo.delete(id)
+    }
+    fun clear(all: Boolean, done: () -> Unit) = action {
+        engine.stopAndWait()
+        repo.clear(all)
+        done()
+    }
     fun theme(value: Appearance) = action { prefs.setTheme(value) }
     fun filter(text: String) { query.value = text to 50 }
     fun more() { query.update { it.first to it.second + 50 } }

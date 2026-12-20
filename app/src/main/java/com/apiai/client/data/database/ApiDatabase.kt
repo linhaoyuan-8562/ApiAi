@@ -81,6 +81,33 @@ internal data class CachedModel(
 
 @Dao
 internal interface ClientDao {
+    @Insert suspend fun insert(message: Message)
+    @Insert suspend fun insert(generation: Generation)
+
+    @Query("SELECT * FROM message WHERE conversationId = :id ORDER BY sequence DESC LIMIT :count")
+    fun messages(id: String, count: Int): Flow<List<Message>>
+
+    @Query("SELECT * FROM message WHERE conversationId = :id ORDER BY sequence DESC LIMIT :count")
+    suspend fun recent(id: String, count: Int): List<Message>
+
+    @Query("DELETE FROM message WHERE id = :id")
+    suspend fun removeMessage(id: String)
+
+    @Query("UPDATE message SET state = :state, approvedText = :text, updatedAt = :now WHERE id = :id")
+    suspend fun updateAnswer(id: String, state: String, text: String, now: Long)
+
+    @Query("SELECT * FROM generation WHERE finishedAt IS NULL")
+    suspend fun unfinished(): List<Generation>
+
+    @Query("SELECT * FROM generation WHERE requestId = :id AND finishedAt IS NULL")
+    suspend fun pending(id: String): Generation?
+
+    @Update suspend fun update(generation: Generation)
+
+    @Query("UPDATE conversation SET updatedAt = :now WHERE id = :id")
+    suspend fun touch(id: String, now: Long)
+
+
     @Query("SELECT * FROM connection ORDER BY verifiedAt DESC, id")
     fun connections(): Flow<List<Connection>>
 

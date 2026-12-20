@@ -1,0 +1,165 @@
+package com.apiai.client.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.ClipEntry
+import android.content.ClipData
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.apiai.client.R
+import com.apiai.client.data.database.Message
+import com.apiai.client.domain.engine.Mode
+import com.apiai.client.presentation.ClientViewModel
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun Chat(vm: ClientViewModel, go: (String) -> Unit) {
+    val conversation by vm.current.collectAsStateWithLifecycle()
+    val active by vm.generating.collectAsStateWithLifecycle()
+    val connections by vm.connections.collectAsStateWithLifecycle()
+    val messages by vm.messages.collectAsStateWithLifecycle()
+    val row = conversation
+    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Link(R.string.history) { go("history") }
+            Link(R.string.new_chat) { vm.newChat { go("chat") } }
+            Link(R.string.settings) { go("settings") }
+        }
+        if (row == null) {
+            Link(R.string.providers) { go("providers") }
+            return@Column
+        }
+        key(row.id) {
+            val list = messages.filter { it.conversationId == row.id }
+            val state = rememberLazyListState()
+            val scope = rememberCoroutineScope()
+            val connected = connections.any { it.id == row.credentialId }
+            val editable = connected && active == null
+            val last = list.firstOrNull()
+            var draft by remember { mutableStateOf(row.draft) }
+            LaunchedEffect(row.draft, active) {
+                if (row.draft.isEmpty() && active == null && last?.state == "COMPLETED") draft = ""
+            }
+            Text(stringResource(R.string.start_demo), color = MaterialTheme.colorScheme.primary)
+            if (list.isEmpty()) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.welcome), style = MaterialTheme.typography.headlineSmall)
+                }
+            } else {
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxWidth(), state = state, reverseLayout = true,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(vertical = 12.dp),
+                ) {
+                    items(list, key = { it.id }, contentType = { it.role }) { message ->
+                        Bubble(message)
+                        if (editable && message == last && list.size >= 2) {
+                            Replacement(list[1].approvedText) { mode, question ->
+                                vm.send(row.id, question, mode, message.id)
+                            }
+                        }
+                    }
+                    if (list.size % 50 == 0) item { Link(R.string.more, vm::earlier) }
+                }
+            }
+            fun send() {
+                if (editable && draft.isNotBlank()) {
+                    vm.send(row.id, draft)
+                    scope.launch { state.scrollToItem(0) }
+                }
+            }
+            if (connected) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        draft, { draft = it; vm.draft(row.id, it) }, Modifier.weight(1f),
+                        enabled = editable, maxLines = 4,
+                        placeholder = { Text(stringResource(R.string.hint)) },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = { send() }),
+                    )
+                    if (active == row.id) Link(R.string.stop, vm::stop)
+                    else Button(onClick = ::send, enabled = editable && draft.isNotBlank()) {
+                        Text(stringResource(R.string.send))
+                    }
+                }
+            } else {
+                Text(stringResource(R.string.readonly))
+                Link(R.string.providers) { go("providers") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Replacement(original: String, submit: (Mode, String) -> Unit) {
+    var editing by remember { mutableStateOf(false) }
+    FlowRow {
+        Link(R.string.edit) { editing = true }
+        Confirm(R.string.regenerate, R.string.replace) { submit(Mode.REGENERATE, original) }
+    }
+    if (editing) {
+        var value by remember { mutableStateOf(original) }
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text(stringResource(R.string.edit)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.replace))
+                    OutlinedTextField(value, { value = it }, maxLines = 4)
+                }
+            },
+            dismissButton = { Link(R.string.cancel) { editing = false } },
+            confirmButton = {
+                TextButton(onClick = { editing = false; submit(Mode.EDIT, value) }, enabled = value.isNotBlank()) {
+                    Text(stringResource(R.string.confirm))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun Bubble(message: Message) {
+    val user = message.role == "USER"
+    val colors = MaterialTheme.colorScheme
+    val background = if (user) colors.primaryContainer else Color.Transparent
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (user) Alignment.End else Alignment.Start) {
+        Column(Modifier.background(background, RoundedCornerShape(14.dp)).padding(12.dp)) {
+            if (message.state == "COMPLETED") {
+                Text(message.approvedText, color = if (user) colors.onPrimaryContainer else colors.onBackground)
+                if (!user) {
+                    val clipboard = LocalClipboard.current
+                    val scope = rememberCoroutineScope()
+                    Link(R.string.copy) {
+                        scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("ApiAI", message.approvedText))) }
+                    }
+                }
+            } else {
+                val status = when (message.state) {
+                    "CONNECTING" -> R.string.connecting
+                    "GENERATING" -> R.string.generating
+                    "REVIEWING" -> R.string.reviewing
+                    "CANCELLED" -> R.string.cancelled
+                    "INTERRUPTED" -> R.string.interrupted
+                    "FILTERED" -> R.string.filtered
+                    else -> R.string.failure
+                }
+                Text(stringResource(status))
+            }
+        }
+    }
+}

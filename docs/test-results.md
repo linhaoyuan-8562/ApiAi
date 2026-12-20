@@ -16,3 +16,7 @@
 ## S1
 
 标准命令加 :app:assembleDebugAndroidTest 通过。2m04s，5/5 单测通过，Lint 0 错误、20 警告。A06/A07 部分覆盖：Robolectric API 35 关闭重开、标题检索、草稿与偏好恢复、连接移除后历史保留、清除数据；JVM 合成密文 IV 与身份绑定。Keystore 真机与设备 schema 基线测试未执行；仅有 v1，暂无跨版本迁移。
+
+## S2
+
+标准命令加 :app:assembleDebugAndroidTest 通过。26s，9/9 通过，Lint 0 错误、21 警告。A03–A07 合成回归覆盖十轮、并发去重、编辑/重生成、截取完整轮、跨会话隔离、逐字节 UTF-8/CRLF、多 data、心跳、空事件、EOF、终止后迟到数据、拒绝、分类错误、取消、残留恢复及级联删除。无真实网络或系统杀进程实测。

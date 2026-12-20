@@ -88,17 +88,6 @@ internal fun Confirm(label: Int, explanation: Int = R.string.irreversible, accep
 }
 
 @Composable
-private fun Chat(vm: ClientViewModel, go: (String) -> Unit) {
-    val current by vm.current.collectAsStateWithLifecycle()
-    LazyColumn(contentPadding = PaddingValues(16.dp)) {
-        item { Link(R.string.history) { go("history") } }
-        item { Text(current?.title.orEmpty(), style = MaterialTheme.typography.titleLarge) }
-        item { Text(stringResource(R.string.mock_notice)) }
-        item { Link(R.string.settings) { go("settings") } }
-    }
-}
-
-@Composable
 internal fun History(vm: ClientViewModel, go: (String) -> Unit) {
     val rows by vm.history.collectAsStateWithLifecycle()
     val query by vm.search.collectAsStateWithLifecycle()

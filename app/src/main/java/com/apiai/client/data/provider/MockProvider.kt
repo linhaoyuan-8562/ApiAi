@@ -10,9 +10,17 @@ import com.apiai.client.domain.model.ProviderAdapter
 import com.apiai.client.domain.model.ProviderError
 import com.apiai.client.domain.model.ProviderEvent
 import com.apiai.client.domain.model.ProviderSpec
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.firstOrNull
 
-internal class MockProvider : ProviderAdapter {
+internal enum class Outcome { APPROVE, REFUSE, DISCONNECT, FAIL }
+
+internal class MockProvider(
+    private val outcome: Outcome = Outcome.APPROVE,
+    private val failure: ProviderError = ProviderError.SERVER,
+    private val interval: Long = 350,
+) : ProviderAdapter {
     override val spec = ProviderSpec(
         providerId = "mock",
         label = "本地模拟",
@@ -38,9 +46,40 @@ internal class MockProvider : ProviderAdapter {
             emit(ProviderEvent.Failure(ProviderError.PERMISSION))
             return@flow
         }
+        delay(interval)
         emit(ProviderEvent.Accepted)
+        delay(interval)
+        if (outcome == Outcome.FAIL) {
+            emit(ProviderEvent.Failure(failure))
+            return@flow
+        }
+        val reply = if (request.history.isEmpty()) "这是本地模拟回复。"
+            else "这是本地模拟回复。本次请求包含 ${request.history.size} 轮已完成对话。"
+        val end = when (outcome) {
+            Outcome.REFUSE -> "[FILTERED]"
+            Outcome.DISCONNECT -> ""
+            else -> "[DONE]"
+        }
+        val frames = ": mock\r\ndata: $reply\r\n\r\ndata: $end\n\ndata: late\n\n"
+        val candidate = StringBuilder()
+        val terminal = eventFrames(frames.byteInputStream()).firstOrNull { value ->
+            when (value) {
+                "[DONE]", "[FILTERED]" -> true
+                else -> {
+                    if (value.isNotEmpty()) candidate.append(value)
+                    false
+                }
+            }
+        }
+        if (terminal == null) return@flow
         emit(ProviderEvent.Reviewing)
-        emit(ProviderEvent.ApprovedText("这是本地模拟回复。"))
+        delay(interval)
+        if (terminal == "[FILTERED]") {
+            candidate.clear()
+            emit(ProviderEvent.Filtered)
+            return@flow
+        }
+        emit(ProviderEvent.ApprovedText(candidate.toString()))
         emit(ProviderEvent.Completed)
     }
 }
