@@ -1,7 +1,7 @@
 package com.apiai.client.presentation
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import com.apiai.client.R
@@ -9,6 +9,7 @@ import com.apiai.client.data.database.ApiDatabase
 import com.apiai.client.data.provider.MockProvider
 import com.apiai.client.data.repository.*
 import com.apiai.client.data.secrets.PrivateStore
+import com.apiai.client.data.secrets.SecretStore
 import com.apiai.client.domain.engine.ChatEngine
 import com.apiai.client.domain.engine.Mode
 import com.apiai.client.domain.model.ProviderError
@@ -16,22 +17,26 @@ import java.io.File
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
-internal class AppContainer(app: Application) {
-    val database = Room.databaseBuilder(app, ApiDatabase::class.java, "client.db").build()
-    val client = ClientRepository(database, Preferences(app),
-        PrivateStore(File(app.noBackupFilesDir, "credentials")), MockProvider())
+internal open class ClientApplication : Application() {
+    open val container by lazy {
+        AppContainer(this, Room.databaseBuilder(this, ApiDatabase::class.java, "client.db").build(),
+            PrivateStore(File(noBackupFilesDir, "credentials")))
+    }
+}
+
+internal class AppContainer(app: Application, database: ApiDatabase, secrets: SecretStore) {
+    val client = ClientRepository(database, Preferences(app), secrets, MockProvider())
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-internal class ClientViewModel(app: Application) : AndroidViewModel(app) {
-    private val container = AppContainer(app)
-    private val repo = container.client
+internal class ClientViewModel(private val repo: ClientRepository) : ViewModel() {
     private val dao = repo.dao
     private val prefs = repo.prefs
     private val engine = ChatEngine(repo, viewModelScope)
     val generating = engine.active
     private val page = MutableStateFlow(50)
-    val messages = prefs.lastConversation.flatMapLatest { id ->
+    val pageSize = page.asStateFlow()
+    val messages = prefs.lastConversation.distinctUntilChanged().flatMapLatest { id ->
         page.value = 50
         if (id == null) flowOf(emptyList()) else page.flatMapLatest { dao.messages(id, it) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -43,7 +48,13 @@ internal class ClientViewModel(app: Application) : AndroidViewModel(app) {
         val previous = draftWrite
         draftWrite = viewModelScope.launch {
             previous?.join()
-            dao.draft(id, text)
+            try {
+                dao.draft(id, text)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                notice.emit(R.string.failure)
+            }
         }
     }
 
@@ -51,7 +62,10 @@ internal class ClientViewModel(app: Application) : AndroidViewModel(app) {
         draftWrite?.join()
         check(engine.send(id, text, mode, expected))
     }
-    fun stop() = engine.stop()
+    fun stop() {
+        engine.stop()
+        notice.tryEmit(R.string.stopped_notice)
+    }
     private fun <T> Flow<T>.state(initial: T) = stateIn(viewModelScope, SharingStarted.Eagerly, initial)
 
     val theme = prefs.appearance.state(Appearance.SYSTEM)
@@ -166,7 +180,9 @@ internal class ClientViewModel(app: Application) : AndroidViewModel(app) {
     fun clear(all: Boolean, done: () -> Unit) = action {
         engine.stopAndWait()
         repo.clear(all)
+        filter("")
         done()
+        notice.emit(R.string.clear_done)
     }
     fun theme(value: Appearance) = action { prefs.setTheme(value) }
     fun filter(text: String) { query.value = text to 50 }

@@ -23,6 +23,7 @@ android {
     testOptions.unitTests {
         isIncludeAndroidResources = true
         all {
+            it.maxHeapSize = "1024m"
             it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
         }
     }
@@ -52,6 +53,11 @@ dependencies {
     testImplementation(libs.robolectric)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
+    implementation(libs.compose.icons)
+    implementation(libs.commonmark)
+    implementation(libs.tables)
+    testImplementation(libs.compose.test)
+    testImplementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
     implementation(libs.navigation.compose)

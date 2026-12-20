@@ -29,7 +29,6 @@
     <string name="failure">操作失败，请检查模拟连接后重试。</string>
     <string name="more">加载更多</string>
     <string name="current">当前</string>
-    <string name="open_chat">打开会话</string>
     <string name="add">添加模拟连接</string>
     <string name="verify">重新验证</string>
     <string name="verified">模拟连接验证通过</string>
@@ -70,4 +69,11 @@
     <string name="refresh_error">刷新失败，显示上次保存的目录</string>
     <string name="refreshed">模型目录已刷新</string>
     <string name="stop_refresh">取消刷新</string>
+    <string name="bottom">回到底部</string>
+    <string name="open_link">打开外部链接？</string>
+    <string name="open">打开</string>
+    <string name="example">选择「模拟排版」可查看表格、代码和公式。</string>
+    <string name="copy_code">复制代码</string>
+    <string name="clear_done">已清除</string>
+    <string name="connecting_demo">正在验证模拟连接…</string>
 </resources>

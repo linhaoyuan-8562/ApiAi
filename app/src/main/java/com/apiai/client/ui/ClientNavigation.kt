@@ -1,7 +1,9 @@
 package com.apiai.client.ui
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,6 +28,7 @@ import java.util.Date
 @Composable
 internal fun ClientNavigation(vm: ClientViewModel) {
     val nav = rememberNavController()
+    val busy by vm.busy.collectAsStateWithLifecycle()
     val start by vm.start.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val messages = remember { SnackbarHostState() }
@@ -34,11 +37,24 @@ internal fun ClientNavigation(vm: ClientViewModel) {
     }
     fun go(route: String) {
         nav.navigate(route) {
-            if (route == "chat" || route == "onboarding") popUpTo(nav.graph.id)
+            if (route == "chat" || route == "onboarding") {
+                popUpTo(nav.graph.id)
+            }
             launchSingleTop = true
         }
     }
-    Scaffold(snackbarHost = { SnackbarHost(messages) }) { padding ->
+    val destination by nav.currentBackStackEntryAsState()
+    val route = destination?.destination?.route
+    Scaffold(
+        snackbarHost = { SnackbarHost(messages) },
+        topBar = {
+            if (route != null && route != "chat" && route != "onboarding" && nav.previousBackStackEntry != null) {
+                IconButton(onClick = { nav.popBackStack() }, modifier = Modifier.statusBarsPadding()) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+                }
+            }
+        },
+    ) { padding ->
         val modifier = Modifier.padding(padding).imePadding().fillMaxSize()
         val entry = start
         if (entry == null) {
@@ -46,7 +62,7 @@ internal fun ClientNavigation(vm: ClientViewModel) {
         } else {
             NavHost(nav, entry, modifier) {
                 composable("onboarding") {
-                    LazyColumn(
+                    ScrollingList(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
                         contentPadding = PaddingValues(24.dp),
@@ -56,12 +72,29 @@ internal fun ClientNavigation(vm: ClientViewModel) {
                         item { Text(stringResource(R.string.mock_notice), color = MaterialTheme.colorScheme.primary) }
                         item { Text(stringResource(R.string.no_provider)) }
                         item { Text(stringResource(R.string.privacy)) }
-                        item { Button(onClick = { vm.connect { go("chat") } }) { Text(stringResource(R.string.enter)) } }
+                        item {
+                            Button(enabled = !busy, onClick = { vm.connect { go("chat") } }) {
+                                Text(stringResource(if (busy) R.string.connecting_demo else R.string.enter))
+                            }
+                        }
                         item { Link(R.string.history) { go("history") } }
                         item { Link(R.string.settings) { go("settings") } }
                     }
                 }
-                composable("chat") { Chat(vm, ::go) }
+                composable("chat") {
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        val expanded = maxWidth >= 840.dp
+                        Row {
+                            if (expanded) Surface(
+                                modifier = Modifier.width(300.dp).fillMaxHeight(),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                            ) { History(vm, ::go) }
+                            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                                Box(Modifier.widthIn(max = 840.dp)) { Chat(vm, expanded, ::go) }
+                            }
+                        }
+                    }
+                }
                 composable("history") { History(vm, ::go) }
                 composable("settings") { Settings(vm, ::go) }
                 composable("models") { Models(vm, ::go) }
@@ -95,7 +128,7 @@ internal fun History(vm: ClientViewModel, go: (String) -> Unit) {
     val query by vm.search.collectAsStateWithLifecycle()
     val active by vm.active.collectAsStateWithLifecycle()
     val dateFormat = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    ScrollingList(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Text(stringResource(R.string.history), style = MaterialTheme.typography.titleLarge) }
         item {
             Link(R.string.new_chat) {
@@ -109,7 +142,11 @@ internal fun History(vm: ClientViewModel, go: (String) -> Unit) {
         if (rows.isEmpty()) item { Text(stringResource(R.string.empty)) }
         items(rows, key = { it.id }) { row ->
             var editing by rememberSaveable { mutableStateOf(false) }
-            Card(onClick = { vm.open(row.id) { go("chat") } }, modifier = Modifier.fillMaxWidth()) {
+            Card(
+                onClick = { vm.open(row.id) { go("chat") } },
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
                 Column(Modifier.padding(12.dp)) {
                     Text(row.title, style = MaterialTheme.typography.titleMedium)
                     Text(dateFormat.format(Date(row.updatedAt)), style = MaterialTheme.typography.bodySmall)
@@ -142,7 +179,7 @@ internal fun History(vm: ClientViewModel, go: (String) -> Unit) {
 @Composable
 private fun Settings(vm: ClientViewModel, go: (String) -> Unit) {
     val theme by vm.theme.collectAsStateWithLifecycle()
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ScrollingList(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleLarge) }
         item { Link(R.string.providers) { go("providers") } }
         item { Text(stringResource(R.string.theme)) }
@@ -158,7 +195,11 @@ private fun Settings(vm: ClientViewModel, go: (String) -> Unit) {
                 }
             }
         }
-        item { Confirm(R.string.clear_history) { vm.clear(false) { go("history") } } }
+        item {
+            Confirm(R.string.clear_history) {
+                vm.clear(false) { go("history") }
+            }
+        }
         item { Confirm(R.string.clear_data) { vm.clear(true) { go("onboarding") } } }
         item { Text(stringResource(R.string.about, BuildConfig.VERSION_NAME)) }
         item { Text(stringResource(R.string.privacy)) }
@@ -173,7 +214,7 @@ private fun Models(vm: ClientViewModel, go: (String) -> Unit) {
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val failed by vm.refreshFailed.collectAsStateWithLifecycle()
     val rows = models.filter { it.connectionId == active }
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ScrollingList(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text(stringResource(R.string.models), style = MaterialTheme.typography.titleLarge) }
         item { Link(if (refreshing) R.string.stop_refresh else R.string.refresh, vm::refresh) }
         if (active == null) item { Link(R.string.providers) { go("providers") } }
@@ -197,7 +238,7 @@ private fun Models(vm: ClientViewModel, go: (String) -> Unit) {
 private fun Providers(vm: ClientViewModel, go: (String) -> Unit) {
     val connections by vm.connections.collectAsStateWithLifecycle()
     val active by vm.active.collectAsStateWithLifecycle()
-    LazyColumn(contentPadding = PaddingValues(16.dp)) {
+    ScrollingList(contentPadding = PaddingValues(16.dp)) {
         item { Text(stringResource(R.string.providers), style = MaterialTheme.typography.titleLarge) }
         item { Text(stringResource(R.string.no_provider)) }
         item { Link(R.string.add) { vm.connect { go("chat") } } }

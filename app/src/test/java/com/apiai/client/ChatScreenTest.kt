@@ -1,0 +1,89 @@
+package com.apiai.client
+
+import androidx.compose.ui.test.*
+import androidx.room.Room
+import com.apiai.client.data.database.ApiDatabase
+import com.apiai.client.presentation.AppContainer
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.apiai.client.data.secrets.PrivateStore
+import com.apiai.client.presentation.ClientApplication
+import java.io.File
+import javax.crypto.KeyGenerator
+import org.junit.Rule
+import kotlinx.coroutines.flow.first
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+internal class DemoTestApplication : ClientApplication() {
+    override val container by lazy {
+        val key = KeyGenerator.getInstance("AES").generateKey()
+        val store = PrivateStore(File(noBackupFilesDir, "fixture")) { key }
+        val db = Room.inMemoryDatabaseBuilder(this, ApiDatabase::class.java).build()
+        AppContainer(this, db, store)
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = DemoTestApplication::class)
+class ChatScreenTest {
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    private fun waitText(value: String) {
+        ui.waitUntil(15000) { ui.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @org.junit.After fun clearFixture() {
+        val application = ui.activity.application as DemoTestApplication
+        kotlinx.coroutines.runBlocking { application.container.client.clear(true) }
+    }
+
+    private fun enter() {
+        waitText("开始模拟体验")
+        ui.onNodeWithText("开始模拟体验").performScrollTo().performClick()
+        waitText("输入模拟消息")
+    }
+
+    @Test @Config(qualifiers = "w393dp-h852dp-port")
+    fun sendAndChangeModel() {
+        enter()
+        ui.onNode(hasSetTextAction()).performTextInput("合成问题")
+        ui.onNodeWithText("发送").performClick()
+        waitText("这是本地模拟回复。")
+        ui.onNodeWithText("复制").assertExists()
+        ui.onNodeWithText("模拟文字").performClick()
+        ui.onNodeWithText("模拟排版").performClick()
+        waitText("想聊点什么？")
+        ui.onNodeWithText("这是本地模拟回复。").assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers = "w800dp-h393dp-land")
+    fun largeFontLandscape() {
+        enter()
+        try {
+            org.robolectric.RuntimeEnvironment.setFontScale(2f)
+            ui.activityRule.scenario.recreate()
+            waitText("输入模拟消息")
+            org.junit.Assert.assertEquals(2f, ui.activity.resources.configuration.fontScale, 0.01f)
+            ui.onNodeWithText("发送").assertIsDisplayed()
+            ui.onNodeWithText("输入模拟消息").assertIsDisplayed()
+        } finally {
+            org.robolectric.RuntimeEnvironment.setFontScale(1f)
+        }
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night")
+    fun expandedHistoryAndDraft() {
+        enter()
+        ui.onNodeWithText("历史会话").assertIsDisplayed()
+        ui.onNodeWithText("输入模拟消息").assertIsDisplayed()
+        val repo = (ui.activity.application as DemoTestApplication).container.client
+        val count = kotlinx.coroutines.runBlocking { repo.dao.history("", 50).first().size }
+        org.junit.Assert.assertEquals(1, count)
+        ui.onAllNodesWithText("新会话").assertCountEquals(1)
+        ui.onNodeWithText("新会话").assertIsDisplayed()
+        ui.onNodeWithText("输入模拟消息").performTextInput("模拟草稿")
+        ui.onNodeWithText("模拟草稿").assertIsDisplayed()
+    }
+}

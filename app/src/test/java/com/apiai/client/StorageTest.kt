@@ -2,6 +2,8 @@ package com.apiai.client
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.withTransaction
+import com.apiai.client.data.database.Message
 import com.apiai.client.data.database.ApiDatabase
 import com.apiai.client.data.provider.MockProvider
 import com.apiai.client.data.repository.*
@@ -33,6 +35,17 @@ class StorageTest {
         repo.connect()
         val connection = checkNotNull(prefs.activeConnection.first())
         val id = repo.create()
+        first.withTransaction {
+            repeat(1000) { index ->
+                repo.dao.insert(Message("fixture-$index", id, index.toLong(), "USER",
+                    "合成", "COMPLETED", 1, 1))
+            }
+        }
+        val newest = repo.dao.messages(id, 50).first()
+        assertEquals(50, newest.size)
+        assertEquals(999L, newest.first().sequence)
+        assertEquals(newest, repo.dao.messages(id, 100).first().take(50))
+        assertEquals(0L, repo.dao.messages(id, 1000).first().last().sequence)
         repo.dao.draft(id, "草稿")
         repo.dao.rename(id, "合成标题", 123)
         prefs.setTheme(Appearance.DARK)

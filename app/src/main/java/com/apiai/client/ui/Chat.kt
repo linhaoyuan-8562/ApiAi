@@ -2,7 +2,20 @@ package com.apiai.client.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.input.key.Key
+import androidx.compose.foundation.text.selection.SelectionContainer
+import com.apiai.client.ui.renderer.RichText
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +31,8 @@ import androidx.compose.ui.platform.ClipEntry
 import android.content.ClipData
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.apiai.client.R
@@ -27,7 +42,7 @@ import com.apiai.client.presentation.ClientViewModel
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun Chat(vm: ClientViewModel, go: (String) -> Unit) {
+internal fun Chat(vm: ClientViewModel, expanded: Boolean, go: (String) -> Unit) {
     val models by vm.models.collectAsStateWithLifecycle()
     val selectedConnection by vm.active.collectAsStateWithLifecycle()
     val conversation by vm.current.collectAsStateWithLifecycle()
@@ -36,38 +51,56 @@ internal fun Chat(vm: ClientViewModel, go: (String) -> Unit) {
     val messages by vm.messages.collectAsStateWithLifecycle()
     val row = conversation
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Link(R.string.history) { go("history") }
-            Link(R.string.new_chat) {
-                if (selectedConnection == null) go("providers") else vm.newChat { go("chat") }
+        val model = models.find { it.connectionId == row?.credentialId && it.modelId == row?.modelId }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (!expanded) IconButton(onClick = { go("history") }) {
+                Icon(Icons.Default.Menu, stringResource(R.string.history))
             }
-            Link(R.string.settings) { go("settings") }
+            TextButton(
+                onClick = { go(if (selectedConnection == null) "providers" else "models") },
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(model?.label ?: stringResource(R.string.models), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.models))
+            }
+            IconButton(onClick = {
+                if (selectedConnection == null) go("providers") else vm.newChat { go("chat") }
+            }) { Icon(Icons.Default.Add, stringResource(R.string.new_chat)) }
+            IconButton(onClick = { go("settings") }) {
+                Icon(Icons.Default.Settings, stringResource(R.string.settings))
+            }
         }
         if (row == null) {
             Link(R.string.providers) { go("providers") }
             return@Column
         }
         key(row.id) {
-            val list = messages.filter { it.conversationId == row.id }
+            val list = remember(messages, row.id) { messages.filter { it.conversationId == row.id } }
+            val requested by vm.pageSize.collectAsStateWithLifecycle()
             val state = rememberLazyListState()
             val scope = rememberCoroutineScope()
-            val model = models.find { it.connectionId == row.credentialId && it.modelId == row.modelId }
             val connected = connections.any { it.id == row.credentialId } && model != null
+            val missingModel = selectedConnection == row.credentialId && model == null
             val editable = connected && active == null
             val last = list.firstOrNull()
-            var draft by remember { mutableStateOf(row.draft) }
+            var draft by remember { mutableStateOf(TextFieldValue(row.draft, TextRange(row.draft.length))) }
             LaunchedEffect(row.draft, active) {
-                if (row.draft.isEmpty() && active == null && last?.state == "COMPLETED") draft = ""
+                if (row.draft.isEmpty() && active == null) draft = TextFieldValue("")
             }
-            TextButton(onClick = { go(if (selectedConnection == null) "providers" else "models") }) {
-                Text(model?.label ?: stringResource(R.string.models))
+            val away by remember { derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 100 } }
+            LaunchedEffect(last?.id, last?.state) {
+                if (!away && list.isNotEmpty()) state.scrollToItem(0)
             }
             if (list.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.welcome), style = MaterialTheme.typography.headlineSmall)
+                    ScrollingList(horizontalAlignment = Alignment.CenterHorizontally) {
+                        item { Text(stringResource(R.string.welcome), style = MaterialTheme.typography.headlineSmall) }
+                        item { Text(stringResource(R.string.start_demo), color = MaterialTheme.colorScheme.primary) }
+                        item { Text(stringResource(R.string.example), style = MaterialTheme.typography.bodyMedium) }
+                    }
                 }
             } else {
-                LazyColumn(
+                ScrollingList(
                     Modifier.weight(1f).fillMaxWidth(), state = state, reverseLayout = true,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(vertical = 12.dp),
@@ -80,31 +113,44 @@ internal fun Chat(vm: ClientViewModel, go: (String) -> Unit) {
                             }
                         }
                     }
-                    if (list.size % 50 == 0) item { Link(R.string.more, vm::earlier) }
+                    if (list.size == requested) item { Link(R.string.more, vm::earlier) }
                 }
             }
+            if (away && list.isNotEmpty()) {
+                Link(R.string.bottom) { scope.launch { state.animateScrollToItem(0) } }
+            }
             fun send() {
-                if (editable && draft.isNotBlank()) {
-                    vm.send(row.id, draft)
+                if (editable && draft.text.isNotBlank()) {
+                    vm.send(row.id, draft.text)
                     scope.launch { state.scrollToItem(0) }
                 }
             }
             if (connected) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
-                        draft, { draft = it; vm.draft(row.id, it) }, Modifier.weight(1f),
+                        draft, {
+                            if (draft.text != it.text) vm.draft(row.id, it.text)
+                            draft = it
+                        },
+                        Modifier.weight(1f).heightIn(max = 140.dp).onPreviewKeyEvent {
+                            if (draft.composition == null && it.key == Key.Enter &&
+                                !it.isShiftPressed && it.nativeKeyEvent.deviceId >= 0) {
+                                if (it.type == KeyEventType.KeyDown && it.nativeKeyEvent.repeatCount == 0) send()
+                                true
+                            } else false
+                        },
                         enabled = editable, maxLines = 4,
                         placeholder = { Text(stringResource(R.string.hint)) },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        keyboardActions = KeyboardActions(onSend = { send() }),
+                        keyboardActions = KeyboardActions(onSend = { if (draft.composition == null) send() }),
                     )
                     if (active == row.id) Link(R.string.stop, vm::stop)
-                    else Button(onClick = ::send, enabled = editable && draft.isNotBlank()) {
+                    else Button(onClick = ::send, enabled = editable && draft.text.isNotBlank()) {
                         Text(stringResource(R.string.send))
                     }
                 }
             } else {
-                Text(stringResource(R.string.readonly))
+                Text(stringResource(if (missingModel) R.string.retired else R.string.readonly))
                 Link(R.string.providers) { go("providers") }
             }
         }
@@ -147,7 +193,8 @@ private fun Bubble(message: Message) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (user) Alignment.End else Alignment.Start) {
         Column(Modifier.background(background, RoundedCornerShape(14.dp)).padding(12.dp)) {
             if (message.state == "COMPLETED") {
-                Text(message.approvedText, color = if (user) colors.onPrimaryContainer else colors.onBackground)
+                if (user) SelectionContainer { Text(message.approvedText, color = colors.onPrimaryContainer) }
+                else RichText(message.approvedText)
                 if (!user) {
                     val clipboard = LocalClipboard.current
                     val scope = rememberCoroutineScope()
