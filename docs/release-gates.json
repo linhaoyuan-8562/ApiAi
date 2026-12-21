@@ -1,9 +1,9 @@
 {
   "G1": {"status": "PASS", "evidence": "R101-01–R101-10 in docs/PRD.md"},
   "G2": {"status": "BLOCKED", "evidence": "No admitted production provider"},
-  "G3": {"status": "NOT_RUN", "evidence": "V1.0.1 UI review pending"},
+  "G3": {"status": "BLOCKED", "evidence": "21 cloud-rendered screenshots reviewed. Physical visual acceptance pending"},
   "G4": {"status": "BLOCKED", "evidence": "Real service eligibility and functional proof pending"},
-  "G5": {"status": "NOT_RUN", "evidence": "V1.0.1 verification pending"},
+  "G5": {"status": "BLOCKED", "evidence": "22 local tests and lint passed. Device performance evidence pending"},
   "G6": {"status": "NOT_RUN", "evidence": "Physical phone and Pad acceptance pending"},
   "G7": {"status": "BLOCKED", "evidence": "Production signing, installation, license and provider gates pending"}
 }
