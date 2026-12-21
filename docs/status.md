@@ -20,6 +20,6 @@
 | V07–V08 | Preferences 公告确认键、BuildConfig 版本 | 公告弹层、每版本已读和设置重开已实现；真机安装待验 |
 | V09 | debug/release 源集隔离、SecretStore、manifest | 真实审核语义和真机加密/备份验证 |
 | V10 | Room 分页与渲染基线 | 真机 P95、帧时间、无障碍 |
-| V11 | AI-SE 规范、文档归档、贡献模板、CI 和门禁脚本 | 本次远端 CI 结果见验收记录 |
+| V11 | AI-SE 规范、文档归档、贡献模板、CI 和门禁脚本 | [最终 GitHub Actions 验证](https://github.com/linhaoyuan-8562/ApiAi/actions/runs/50742596247) PASS |
 | V12 | 正式版本元数据、只读预检、原应用身份 | G2–G7 及签名覆盖兼容 |
 | V13 | 无未经准入的扩展入口 | 独立审核后方可开放 |

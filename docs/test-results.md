@@ -34,3 +34,4 @@ Debug 产物版本为 `1.0.0-internal`，11,248,288 字节，SHA-256 为 `07a148
 
 - [升级首次远端运行](https://github.com/linhaoyuan-8562/ApiAi/actions/runs/50742274275) 的 JDK 步骤已修复，runner 缺少 sdkmanager。随后加入官方 Android CLI Tools 12.0 下载及 SHA-256 核对。
 - Release dex 扫描按 ApiAI 的完整类描述符匹配，避免把 AndroidX 的 isFromMockProvider 方法误判为项目模拟适配器。
+- [最终在线验证](https://github.com/linhaoyuan-8562/ApiAi/actions/runs/50742596247) PASS，提交 `c95307e8bfebae7b5685b41e59fc91b22c30ee6c`。依次通过 JDK、Android SDK、Wrapper 核验、Gradle 测试与构建、变体隔离、schema 校验及报告上传。后续验收记录提交仅改动文档。
