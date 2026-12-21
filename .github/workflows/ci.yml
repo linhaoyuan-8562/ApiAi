@@ -1,9 +1,9 @@
-name: Android mock
+name: Android verification
 on: [push, pull_request, workflow_dispatch, workflow_call]
 permissions:
   contents: read
 concurrency:
-  group: android-mock-build-${{ github.workflow }}-${{ github.ref }}
+  group: android-verify-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -17,12 +17,12 @@ jobs:
       - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         with:
           distribution: temurin
-          java-version: '21.0.8+9'
+          java-version: '21.0.13'
       - name: Install Android SDK components
         run: sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools"
       - uses: gradle/actions/wrapper-validation@41ad77ca97e46ee2e825d5e6b9a95d8169fcc44c # v4.4.2
       - uses: gradle/actions/setup-gradle@41ad77ca97e46ee2e825d5e6b9a95d8169fcc44c # v4.4.2
-      - run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+      - run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease
       - name: Verify mock APK and schema
         run: |
           apk=app/build/outputs/apk/debug/app-debug.apk
@@ -33,15 +33,19 @@ jobs:
             exit 1
           fi
           test -z "$(git status --porcelain -- app/schemas)"
-          cd app/build/outputs/apk/debug
-          sha256sum app-debug.apk > app-debug.apk.sha256
+          release=app/build/outputs/apk/release/app-release-unsigned.apk
+          "$tools/aapt" dump permissions "$release" > "$RUNNER_TEMP/release-permissions.txt"
+          if grep -Eq 'android.permission.(INTERNET|REQUEST_INSTALL_PACKAGES)' "$RUNNER_TEMP/release-permissions.txt"; then
+            exit 1
+          fi
+          if unzip -p "$release" 'classes*.dex' | LC_ALL=C grep -aE 'MockProvider|synthetic-demo' > "$RUNNER_TEMP/unexpected-demo.txt"; then
+            exit 1
+          fi
+          if git ls-files '*.apk' '*.aab' '*.jks' '*.keystore' | grep -q .; then
+            exit 1
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: mock-reports
+          name: android-verification-reports
           path: app/build/reports/
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: ApiAI-mock-debug
-          path: app/build/outputs/apk/debug/app-debug.apk*
-          if-no-files-found: error

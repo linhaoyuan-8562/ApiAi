@@ -1,24 +1,25 @@
-# 云端进度
+# ApiAI V1.0.0 进度
 
-按 DEVELOPMENT 顺序推进，每阶段运行 testDebugUnitTest、lintDebug、assembleDebug。详细记录见 test-results.md。
+工作分支 `upgrade/v1.0.0`。S0 基线与远端 main 一致，SHA 为 `67ced24fac6ae57586067a069a837508ff001e27`。无发布标签。已公开的 0.1.0-mock APK 为 versionCode 1，仍可从历史提交下载。保持 `com.apiai.client`，本次预留 versionCode 2。正式签名身份与覆盖安装仍需验收。
 
-- S0：初始化工程、导航、模拟契约和 CI，云端构建通过。
-- S1：Room v1、DataStore、模拟身份加密、离线历史与设置。
-- S2：模拟事件分帧、审核后提交、聊天状态机、会话上下文、停止和最近一轮替换。
-- S3a：按连接缓存模拟目录，切换建新会话，重验、移除、过期与空态提示。
-- S4：手机单栏、宽屏双栏、主题、灰色滚动滑块、IME、选择复制、富文本和本地公式子集。
-- S5：云端干净构建、调试签名与权限核验通过，人工预检配置就绪。真机与正式发行待验。
+| 阶段 | 状态 | 证据或后续条件 |
+|---|---|---|
+| S0 | PASS | Gradle 8.13、Temurin 21.0.8+9、SDK 36、Build Tools 35.0.0；云端基线构建通过，远端基线 CI 的 Java 精确版本匹配失败 |
+| S1 / G3 | BLOCKED | [已交付交互原型](design/v1-ui-review.html)，涵盖手机与 Pad、浅深主题、状态、弹层及公告，等待用户集中确认 |
+| S2–S5 | 进行中 | 优先推进分层、数据兼容、公告状态、生产隔离、CI 和治理 |
+| S6 / G6 | NOT_RUN | 需要符合验收矩阵的手机与 Pad，当前云环境无连接设备 |
+| S7 / G7 | BLOCKED | 真实服务准入、正式签名、许可与版权、覆盖升级实测及完整验收 |
 
-- S3b：BLOCKED，见 provider-review.md。
+## 阶段映射
 
-公开库 origin 为 linhaoyuan-8562/ApiAi，初次检查无提交。云端 work 分支独立开发。Git 2.56.1，GitHub 连接显示 push 权限，未验证工作流写入及 Actions 配额。D08 许可证和版权主体尚待确认，依 AGENTS.md 暂缓公开推送。无设备连接，正式签名、正式发布与真机验收待授权或设备。
-
-## S0 版本选择
-
-AGP 8.11.1 支持 API 36，配套 Gradle 8.13、Build Tools 35.0.0；Temurin 21.0.8+9 运行 Gradle，Java/Kotlin 目标 17。Kotlin 与 Compose 编译插件均为 2.2.20，Compose BOM 2025.06.01。依赖版本见 gradle/libs.versions.toml，minSdk 26，targetSdk 36。
-
-## 交付及后续验收
-
-0.1.0-mock 仅用于模拟测试。公式支持本地转换常用上下标、分数、根号和部分符号，未识别语法回退原文。模拟上下文按字符预算截取；MockProvider 采用最终审核，批准后一次提交回复。手机、Pad 均按当前窗口宽度布局。
-
-后续按 TEST_ACCEPTANCE 进行设备验收：安装测试包，验证 Android Keystore、备份排除、旋转与进程恢复、TalkBack、键盘、深浅主题、覆盖安装、1000 条数据帧时间、10 次冷启动与批准后显示延迟。记录实际机型、系统与 P95。待 D08 确认后再公开推送与运行 GitHub Actions。A12 和 A13 未通过前保持模拟身份。
+| 需求 | 实现位置 | 验收障碍 |
+|---|---|---|
+| V01–V03 | domain/engine、domain/policy、data/repository、Room、既有页面 | 合法真实服务；设备迁移 |
+| V04 | ui/renderer | 新版真机富文本和链接体验 |
+| V05–V06 | docs/design/v1-ui-review.html | G3 确认后实施页面和动效 |
+| V07–V08 | Preferences 公告确认键、BuildConfig 版本 | 公告弹层、首次展示触发与设置入口待 G3 后实施 |
+| V09 | debug/release 源集隔离、SecretStore、manifest | 真实审核语义和真机加密/备份验证 |
+| V10 | Room 分页与渲染基线 | 真机 P95、帧时间、无障碍 |
+| V11 | AI-SE 规范、文档归档、贡献模板、CI 和门禁脚本 | 本次远端 CI 结果见验收记录 |
+| V12 | 正式版本元数据、只读预检、原应用身份 | G2–G7 及签名覆盖兼容 |
+| V13 | 无未经准入的扩展入口 | 独立审核后方可开放 |

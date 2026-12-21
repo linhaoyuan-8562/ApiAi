@@ -1,0 +1,75 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ApiAI V1.0.0 界面评审</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9edf3;color:#18212d;font:16px system-ui,sans-serif}button,select,input,textarea{font:inherit;color:inherit}button,select,input,textarea{border:1px solid var(--line,#c7d0dd);border-radius:12px;background:var(--surface,#fff);min-height:48px;padding:8px 14px}button,select{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #4d83c5;outline-offset:2px}button:active{filter:brightness(.91)}p{line-height:1.55}h1,h2,h3,p{margin:0}h2{font-size:1.35em}small,.muted{color:var(--muted)}.review{max-width:1100px;margin:auto;padding:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.review h1{font-size:18px;margin-right:auto}.review label{display:flex;align-items:center;gap:6px}.frame{--bg:#f7f8fa;--surface:#fff;--ink:#18212d;--muted:#586476;--line:#c7d0dd;--primary:#365e9d;--on:#fff;--selected:#e0ecff;--thumb:#838c98;display:grid;position:relative;width:min(100% - 20px,400px);height:720px;max-height:85dvh;margin:0 auto 24px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:24px;overflow:hidden;box-shadow:0 8px 26px #15233922}.frame.dark{--bg:#101318;--surface:#191e26;--ink:#e8edf5;--muted:#a6afbf;--line:#657182;--primary:#a9cbff;--on:#142b48;--selected:#263b59;--thumb:#959eaa}.wide{width:min(100% - 24px,1080px);grid-template-columns:280px minmax(0,1fr);height:640px}.big{font-size:200%}.wide .side{display:flex}.side{display:none;flex-direction:column;gap:12px;background:var(--surface);border-right:1px solid var(--line);min-width:0;padding:16px;overflow:auto}.main{display:flex;flex-direction:column;min-width:0;min-height:0}.bar{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;background:var(--surface)}.bar strong{flex:1}.bar button{min-width:48px}.content{flex:1;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:16px;scrollbar-color:var(--thumb) transparent;scrollbar-width:thin}.center{flex:1;display:grid;align-content:center;gap:12px}.panel{padding:16px;border-radius:16px;background:var(--surface);display:flex;flex-direction:column;gap:12px}.group{display:flex;flex-wrap:wrap;gap:8px}.primary{background:var(--primary);color:var(--on);border-color:transparent}.current,.ask{background:var(--selected)}.ask{align-self:flex-end;padding:12px 16px;border-radius:20px 20px 6px 20px;max-width:85%}.composer{display:flex;align-items:flex-end;gap:8px;padding:12px 16px;background:var(--surface);border-top:1px solid var(--line)}textarea{width:100%;min-width:0;min-height:48px;border-radius:24px;resize:vertical}.wide .historyBtn{display:none}.choice{text-align:left;width:100%;white-space:normal}.code,.table{overflow:auto}.code{margin:0;padding:12px;background:var(--bg);border-radius:12px}.table table{border-collapse:collapse;min-width:270px}td,th{padding:8px;text-align:left;border-bottom:1px solid var(--line)}.overlay{position:absolute;inset:0;background:#0006;display:flex;align-items:flex-end;justify-content:center}.overlay[hidden]{display:none}.dialog{background:var(--surface);border-radius:24px 24px 0 0;padding:24px;width:100%;max-height:85%;overflow:auto;display:flex;flex-direction:column;gap:16px}.wide .overlay{align-items:center}.wide .dialog{width:min(460px,90%);border-radius:24px}.overlay.drawer{justify-content:flex-start;align-items:stretch}.overlay.drawer .dialog{width:min(310px,87%);border-radius:0 24px 24px 0;max-height:100%}.status{color:var(--muted)}@media(prefers-reduced-motion:no-preference){.content,.dialog{animation:appear .2s ease-out}@keyframes appear{from{opacity:.7;transform:translateY(6px)}}}@media(max-width:650px){.wide{grid-template-columns:minmax(0,1fr)}.wide .side{display:none}.wide .historyBtn{display:inline}.review{font-size:14px}}
+</style>
+<header class="review"><h1>ApiAI · V1.0.0 界面评审</h1><label>窗口 <select id="size"><option value="">手机</option><option value="wide">Pad 横屏</option></select></label><label>主题 <select id="theme"><option value="">浅色</option><option value="dark">深色</option></select></label><label>字号 <select id="font"><option value="">100%</option><option value="big">200%</option></select></label><label>场景 <select id="sample"><option>已完成</option><option>空会话</option><option>连接中</option><option>审核中</option><option>已停止</option><option>离线</option><option>已拒绝</option><option>目录过期</option><option>IME</option></select></label></header>
+<div id="frame" class="frame"><aside class="side" id="side"></aside><main class="main" id="main"></main><div class="overlay" id="overlay" hidden><section role="dialog" aria-modal="true" class="dialog" id="dialog"></section></div></div>
+<script>
+const get=id=>document.getElementById(id);
+const escapeText=text=>String(text).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+let route='chat', sheet='', selected='文字示例', filter='';
+let rows=['行星与卫星','Compose 布局笔记','周末阅读计划'];
+const data={
+ onboarding:['接入服务','暂无获准服务','通过资格、地区和安全审查的服务才会显示在这里。'],
+ providers:['服务商','暂无已连接服务','移除连接后仍可在本机阅读原有历史。'],
+ settings:['设置'], chat:['对话']
+};
+const button=(t,a,classes='')=>'<button class="'+classes+'" data-action="'+a+'">'+escapeText(t)+'</button>';
+function history(){return '<h2>历史会话</h2>'+button('＋ 新建会话','new','primary')+'<label>搜索标题 <input id="search" placeholder="搜索" maxlength="60"></label><small>最近</small><div id="rows"></div><div class="group">'+button('重命名','rename')+button('删除','delete')+'</div>';}
+function historyRows(){const name=filter.trim();const list=rows.filter(row=>row.includes(name));return list.length?list.map((row,i)=>button(row,'open','choice '+(i===0?'current':''))).join(''):'<p class="muted">没有匹配的会话</p>';}
+function render(){
+ const state=get('sample').value;
+ get('frame').className=['frame',get('size').value,get('theme').value,get('font').value].join(' ');
+ get('side').innerHTML=history();get('side').querySelector('#rows').innerHTML=historyRows();
+ const header=route==='chat'?button('☰','history','historyBtn')+'<strong>ApiAI</strong>'+button(selected+' ﹀','models')+button('⚙','settings'):button('〈 返回','chat')+'<strong>'+data[route][0]+'</strong>';
+ let content='',composer='';
+ if(route==='chat'){
+  if(state==='空会话')content='<div class="center"><h2>开始新的对话</h2><p class="muted">选择已验证的模型后，输入消息。</p></div>';
+  else {
+   content='<p class="ask">行星和卫星有何区别？</p>';
+   content+=state==='已完成'||state==='IME'||state==='目录过期'?'<section class="panel"><h3>行星和卫星</h3><p>行星绕恒星公转，卫星绕行星公转。</p><div class="table"><table><tr><th>类别</th><th>示例</th></tr><tr><td>行星</td><td>地球</td></tr><tr><td>卫星</td><td>月球</td></tr></table></div><pre class="code">orbit(moon, earth)</pre><p>轨道速度示意 v² = GM ⁄ r</p><div class="group">'+button('复制','copy')+button('重新生成','retry')+button('编辑提问','edit')+'</div></section>':'<p role="status" class="panel status">'+({离线:'当前离线，已保留草稿。',已拒绝:'无法生成此回复。',审核中:'审核中…',连接中:'连接中…',已停止:'已停止生成。'}[state]||state)+'</p>';
+  }
+  const working=['连接中','审核中'].includes(state);
+  composer='<div class="composer"><textarea aria-label="输入消息" rows="'+(state==='IME'?3:1)+'" placeholder="输入消息"></textarea>'+button(working?'停止':'发送',working?'stop':'send','primary')+'</div>';
+ }else if(route==='settings'){
+  content='<h2>外观</h2><div class="panel group">'+button('跟随系统','light')+button('浅色','light')+button('深色','dark')+'</div><h2>数据与隐私</h2><div class="panel">'+button('服务商管理','providers')+button('隐私与服务规则','privacy')+button('清除本地数据','clear')+'</div><h2>关于</h2><div class="panel"><p>版本 1.0.0</p>'+button('更新公告','announcement')+'</div>';
+ }else{
+  content='<div class="center"><h2>'+data[route][1]+'</h2><p class="muted">'+data[route][2]+'</p><div class="group">'+button(route==='onboarding'?'管理服务商':'隐私与服务规则',route==='onboarding'?'providers':'privacy','primary')+button('离线历史','history')+'</div></div>';
+ }
+ get('main').innerHTML='<div class="bar">'+header+'</div><div class="content">'+content+'</div>'+composer;
+ const dialogs={
+  models:['选择模型',(state==='目录过期'?'<p>目录已过期，请刷新。</p>':'')+'<p class="muted">合成目录示例</p>'+button('文字示例','model-text','choice current')+button('排版示例','model-format','choice')+button('刷新目录','refreshed')],
+  announcement:['V1.0.0 更新公告','<p>全新手机和 Pad 布局。</p><p>历史与主题仍保存在本机。</p><p>更新公告随安装包提供，可离线阅读。</p>'],
+  delete:['删除会话？','<p>会话和消息将从本机删除。</p>'+button('确认删除','deleted','primary')],
+  clear:['清除本地数据？','<p>历史、连接和偏好将从本机清除。</p>'],
+  rename:['重命名会话','<input aria-label="会话标题" id="name" value="行星与卫星">'+button('保存','renamed','primary')],
+  edit:['编辑最近提问','<textarea aria-label="提问">行星和卫星有何区别？</textarea><p>确认会替换最近一轮。</p>'],
+  retry:['重新生成回复？','<p>确认会替换最近一轮的回复。</p>'],
+  privacy:['隐私与服务规则','<p>对话保存在设备本机。接入获准服务之前会展示其使用、计费和隐私规则。</p>'],
+  history:['',history()]
+ };
+ const overlay=get('overlay');
+ overlay.hidden=!sheet;overlay.classList.toggle('drawer',sheet==='history');
+ if(sheet){const [title,body]=dialogs[sheet];get('dialog').innerHTML=(title?'<h2>'+title+'</h2>':'')+body+button(sheet==='announcement'?'知道了':'返回','dismiss');if(sheet==='history')get('dialog').querySelector('#rows').innerHTML=historyRows();get('dialog').querySelector('button, input, textarea')?.focus()}
+}
+document.addEventListener('click',e=>{
+ const a=e.target.closest('[data-action]')?.dataset.action;
+ if(!a){if(e.target===get('overlay')){sheet='';render()}return}
+ if(a in data){route=a;sheet=''}
+ else if(a==='model-text'||a==='model-format'){selected=a==='model-text'?'文字示例':'排版示例';sheet='';get('sample').value='空会话'}
+ else if(a==='new'||a==='open'){route='chat';sheet='';get('sample').value=a==='new'?'空会话':'已完成'}
+ else if(a==='dismiss'){sheet=''}
+ else if(a==='send'||a==='stop'){get('sample').value=a==='send'?'审核中':'已停止'}
+ else if(a==='dark'||a==='light'){get('theme').value=a==='dark'?'dark':''}
+ else if(a==='renamed'){rows[0]=get('name').value.trim()||rows[0];sheet=''}
+ else if(a==='deleted'){rows.shift();sheet=''}
+ else if(a==='refreshed'){get('sample').value='已完成'}
+ else if(a==='copy'){navigator.clipboard?.writeText('行星绕恒星公转，卫星绕行星公转。');e.target.textContent='已复制';return}
+ else {sheet=a}
+ render()
+});
+document.addEventListener('input',e=>{if(e.target.id==='search'){filter=e.target.value;e.target.parentElement.parentElement.querySelector('#rows').innerHTML=historyRows()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet){sheet='';render()}});
+['size','theme','font','sample'].forEach(id=>get(id).addEventListener('change',render));
+const nav=document.createElement('nav');nav.className='review';nav.setAttribute('aria-label','评审页面');nav.innerHTML=[['接入','onboarding'],['聊天','chat'],['历史','history'],['服务商','providers'],['模型','models'],['设置','settings'],['公告','announcement']].map(([label,action])=>button(label,action)).join('');document.body.insertBefore(nav,get('frame'));render();
+</script></html>

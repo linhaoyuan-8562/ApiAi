@@ -1,0 +1,9 @@
+{
+  "G1": {"status": "PASS", "evidence": "V01–V13 in PRD.md mapped to T01–T13 in ENGINEERING.md"},
+  "G2": {"status": "BLOCKED", "evidence": "See provider-review.md and status.md for unresolved release risks"},
+  "G3": {"status": "BLOCKED", "evidence": "Interactive prototype awaiting approval"},
+  "G4": {"status": "BLOCKED", "evidence": "Real-provider path requires admission"},
+  "G5": {"status": "NOT_RUN", "evidence": ""},
+  "G6": {"status": "NOT_RUN", "evidence": ""},
+  "G7": {"status": "BLOCKED", "evidence": "Production signing, license, device and provider verification outstanding"}
+}

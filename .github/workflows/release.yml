@@ -1,4 +1,4 @@
-name: Manual mock preflight
+name: Formal release preflight
 on:
   workflow_dispatch:
     inputs:
@@ -10,28 +10,13 @@ permissions:
   contents: read
 
 jobs:
-  gate:
-    if: startsWith(github.ref, 'refs/tags/v0.')
-    environment: mock-review
+  release-gates:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - name: Check mock tag and version code
+      - name: Verify version and release gates
         env:
-          EXPECTED_CODE: ${{ inputs.version_code }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import pathlib
-          import re
-          config = pathlib.Path("app/build.gradle.kts").read_text()
-          version = re.search(r'versionName\s*=\s*"(0\.\d+\.\d+-mock)"', config).group(1)
-          code = re.search(r'versionCode\s*=\s*(\d+)', config).group(1)
-          if os.environ["GITHUB_REF_NAME"] != "v" + version or os.environ["EXPECTED_CODE"] != code:
-              raise SystemExit("Mock tag or version code mismatch")
-          PY
-  verify:
-    needs: gate
-    uses: ./.github/workflows/ci.yml
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: python3 scripts/check_release.py "$GITHUB_REF" "$VERSION_CODE"
