@@ -1,7 +1,5 @@
 package com.apiai.client.ui.design
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -19,17 +17,21 @@ import kotlinx.coroutines.flow.StateFlow
 internal val ExpandedWidth = 760.dp
 internal val SideWidth = 280.dp
 internal val ReadingWidth = 800.dp
-internal val PageSpace = 20.dp
+internal val PageSpace = 16.dp
+internal val DetailWidth = 720.dp
 internal val TouchTarget = 48.dp
-internal val PanelShape = RoundedCornerShape(16.dp)
-internal val DialogShape = RoundedCornerShape(24.dp)
-internal val ComposerShape = RoundedCornerShape(24.dp)
+internal object ShapeTokens {
+    val Small = RoundedCornerShape(12.dp)
+    val Medium = RoundedCornerShape(16.dp)
+    val Large = RoundedCornerShape(20.dp)
+    val ExtraLarge = RoundedCornerShape(24.dp)
+    val Pill = RoundedCornerShape(percent = 50)
+}
 
 internal object Motion {
     const val Route = 220
     const val Message = 140
     const val List = 160
-    const val Theme = 180
     const val ScrollFade = 180
 }
 
@@ -60,12 +62,16 @@ internal fun ApiTheme(preference: StateFlow<Appearance>, content: @Composable ()
         Appearance.DARK -> true
     }
     val target = if (isDark) dark else light
-    // Compose animation primitives honor the platform animator duration scale.
-    val background by animateColorAsState(target.background, tween(Motion.Theme), label = "background")
-    val surface by animateColorAsState(target.surface, tween(Motion.Theme), label = "surface")
+    // Switch surfaces and their paired text colors in the same frame.
     MaterialTheme(
-        colorScheme = target.copy(background = background, surface = surface),
-        shapes = Shapes(medium = PanelShape, large = PanelShape, extraLarge = DialogShape),
+        colorScheme = target,
+        shapes = Shapes(
+            extraSmall = ShapeTokens.Small,
+            small = ShapeTokens.Small,
+            medium = ShapeTokens.Medium,
+            large = ShapeTokens.Large,
+            extraLarge = ShapeTokens.ExtraLarge,
+        ),
         content = content,
     )
 }

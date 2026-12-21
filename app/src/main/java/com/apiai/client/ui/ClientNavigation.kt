@@ -13,6 +13,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.material3.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -36,7 +38,6 @@ import com.apiai.client.presentation.ClientViewModel
 @Composable
 internal fun ClientNavigation(vm: ClientViewModel) {
     val nav = rememberNavController()
-    val busy by vm.busy.collectAsStateWithLifecycle()
     val start by vm.start.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val messages = remember { SnackbarHostState() }
@@ -53,6 +54,7 @@ internal fun ClientNavigation(vm: ClientViewModel) {
             return
         }
         showModels = false
+        if (route == nav.currentDestination?.route) return
         nav.navigate(route) {
             if (route == "chat" || route == "onboarding") {
                 popUpTo(nav.graph.id)
@@ -76,12 +78,12 @@ internal fun ClientNavigation(vm: ClientViewModel) {
             if (maxWidth >= ExpandedWidth) {
                 Dialog(onDismissRequest = { showModels = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                     Surface(Modifier.widthIn(max = 460.dp).fillMaxWidth(.92f).heightIn(max = 560.dp),
-                        shape = DialogShape, color = MaterialTheme.colorScheme.surface) {
+                        shape = ShapeTokens.ExtraLarge, color = MaterialTheme.colorScheme.surface) {
                         modeledContent()
                     }
                 }
             } else {
-                ModalBottomSheet(onDismissRequest = { showModels = false }) {
+                ModalBottomSheet(onDismissRequest = { showModels = false }, shape = ShapeTokens.ExtraLarge) {
                     Box(Modifier.heightIn(max = 560.dp)) { modeledContent() }
                 }
             }
@@ -90,15 +92,10 @@ internal fun ClientNavigation(vm: ClientViewModel) {
     Scaffold(
         snackbarHost = { SnackbarHost(messages) },
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            if (route != null && route != "chat" && route != "onboarding" && nav.previousBackStackEntry != null) {
-                IconButton(onClick = { nav.popBackStack() }, modifier = Modifier.statusBarsPadding()) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                }
-            }
-        },
+        contentWindowInsets = WindowInsets.safeDrawing.exclude(WindowInsets.ime),
     ) { padding ->
-        val modifier = Modifier.padding(padding).imePadding().fillMaxSize()
+        val modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize()
+        val back: (() -> Unit)? = if (nav.previousBackStackEntry == null) null else ({ nav.popBackStack(); Unit })
         val entry = start
         if (entry == null) {
             Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.loading)) }
@@ -111,45 +108,54 @@ internal fun ClientNavigation(vm: ClientViewModel) {
                 popExitTransition = { fadeOut(tween(Motion.Route)) + slideOutHorizontally(tween(Motion.Route)) { it / 32 } },
             ) {
                 composable("onboarding") {
-                    ScrollingList(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-                        contentPadding = PaddingValues(24.dp),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        item { Text(stringResource(R.string.brand), style = MaterialTheme.typography.headlineSmall) }
-                        if (vm.demoEnabled) item { Text(stringResource(R.string.mock_notice), color = MaterialTheme.colorScheme.primary) }
-                        item {
-                            Panel {
-                                Text(stringResource(R.string.onboarding_title), style = MaterialTheme.typography.titleLarge)
-                                Text(stringResource(R.string.no_provider))
-                                Text(stringResource(R.string.qualification), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val busy by vm.busy.collectAsStateWithLifecycle()
+                    DetailPage {
+                        ScrollingList(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                            contentPadding = PaddingValues(24.dp),
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            item { Text(stringResource(R.string.brand), style = MaterialTheme.typography.headlineSmall) }
+                            if (vm.demoEnabled) item { Text(stringResource(R.string.mock_notice), color = MaterialTheme.colorScheme.primary) }
+                            item {
+                                Panel {
+                                    Text(stringResource(R.string.onboarding_title), style = MaterialTheme.typography.titleLarge)
+                                    Text(stringResource(R.string.no_provider))
+                                    Text(stringResource(R.string.qualification), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
-                        }
-                        item {
-                            Text(stringResource(if (vm.demoEnabled) R.string.privacy else R.string.local_privacy))
-                        }
-                        if (!vm.demoEnabled) item { Link(R.string.providers) { go("providers") } }
-                        if (vm.demoEnabled) item {
-                            Button(enabled = !busy, onClick = { vm.connect { go("chat") } }) {
-                                Text(stringResource(if (busy) R.string.connecting_demo else R.string.enter))
+                            item {
+                                Text(stringResource(if (vm.demoEnabled) R.string.privacy else R.string.local_privacy))
                             }
+                            if (!vm.demoEnabled) item { Link(R.string.providers) { go("providers") } }
+                            if (vm.demoEnabled) item {
+                                Button(enabled = !busy, onClick = { vm.connect { go("chat") } }) {
+                                    Text(stringResource(if (busy) R.string.connecting_demo else R.string.enter))
+                                }
+                            }
+                            item { Link(R.string.history) { go("history") } }
+                            item { Link(R.string.settings) { go("settings") } }
                         }
-                        item { Link(R.string.history) { go("history") } }
-                        item { Link(R.string.settings) { go("settings") } }
                     }
                 }
                 composable("chat") {
                     ChatWorkspace(vm, ::go)
                 }
-                composable("history") { History(vm, ::go) }
-                composable("settings") {
-                    Settings(vm, ::go, announce = { manualAnnouncement = true }, onDataCleared = {
-                        autoDismissed = false
-                        manualAnnouncement = false
-                    })
+                composable("history") {
+                    DetailPage(back) { History(vm, ::go) }
                 }
-                composable("providers") { Providers(vm, ::go) }
+                composable("settings") {
+                    DetailPage(back) {
+                        Settings(vm, ::go, announce = { manualAnnouncement = true }, onDataCleared = {
+                            autoDismissed = false
+                            manualAnnouncement = false
+                        })
+                    }
+                }
+                composable("providers") {
+                    DetailPage(back) { Providers(vm, ::go) }
+                }
             }
         }
     }
@@ -161,10 +167,11 @@ private fun ChatWorkspace(vm: ClientViewModel, go: (String) -> Unit) {
         if (maxWidth >= ExpandedWidth) {
             Row {
                 Surface(
-                    modifier = Modifier.width(SideWidth).fillMaxHeight(),
+                    modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp)
+                        .width(SideWidth).fillMaxHeight(),
                     color = MaterialTheme.colorScheme.surface,
+                    shape = ShapeTokens.Large,
                 ) { History(vm, go) }
-                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                     Box(Modifier.widthIn(max = ReadingWidth)) { Chat(vm, true, go) }
                 }
@@ -174,7 +181,7 @@ private fun ChatWorkspace(vm: ClientViewModel, go: (String) -> Unit) {
             val scope = rememberCoroutineScope()
             BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
             ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = drawer.isOpen, drawerContent = {
-                ModalDrawerSheet(Modifier.widthIn(max = 320.dp).fillMaxWidth(.88f)) {
+                ModalDrawerSheet(Modifier.widthIn(max = 320.dp).fillMaxWidth(.88f), drawerShape = ShapeTokens.ExtraLarge) {
                     History(vm) { route ->
                         scope.launch { drawer.close() }
                         go(route)
@@ -190,8 +197,31 @@ private fun ChatWorkspace(vm: ClientViewModel, go: (String) -> Unit) {
 }
 
 @Composable
+private fun DetailPage(back: (() -> Unit)? = null, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = DetailWidth).fillMaxWidth().fillMaxHeight()) {
+            back?.let {
+                IconButton(onClick = it, modifier = Modifier.padding(start = 8.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+        }
+    }
+}
+
+@Composable
+internal fun SectionDivider() {
+    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.width(40.dp).height(2.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant, ShapeTokens.Pill)
+            .testTag("connection-divider"))
+    }
+}
+
+@Composable
 internal fun Panel(content: @Composable ColumnScope.() -> Unit) {
-    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = PanelShape) {
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = ShapeTokens.Large) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }
@@ -204,7 +234,8 @@ private fun Announcement(dismiss: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.announcement_layout))
-                Text(stringResource(R.string.announcement_offline))
+                Text(stringResource(R.string.announcement_connections))
+                Text(stringResource(R.string.announcement_summary))
             }
         },
         confirmButton = { Link(R.string.acknowledge, dismiss) },
@@ -213,7 +244,7 @@ private fun Announcement(dismiss: () -> Unit) {
 
 @Composable
 internal fun Link(label: Int, click: () -> Unit) {
-    TextButton(onClick = click, modifier = Modifier.heightIn(min = TouchTarget)) { Text(stringResource(label)) }
+    TextButton(onClick = click, shape = ShapeTokens.Pill, modifier = Modifier.heightIn(min = TouchTarget)) { Text(stringResource(label)) }
 }
 
 @Composable

@@ -6,7 +6,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
 internal enum class Stage {
-    IDLE, CONNECTING, GENERATING, REVIEWING, COMPLETED, FAILED, CANCELLED, FILTERED, INTERRUPTED
+    IDLE, CONNECTING, GENERATING, THINKING, REVIEWING, COMPLETED, FAILED, CANCELLED, FILTERED, INTERRUPTED
 }
 
 internal enum class Mode { SEND, EDIT, REGENERATE }
@@ -23,13 +23,24 @@ internal fun contextFor(history: List<Turn>, question: String, budget: Int): Con
     return Context(kept.reversed(), history.size > kept.size)
 }
 
+internal sealed interface PublicSummary {
+    data class Chinese(val text: String) : PublicSummary
+    data object UnavailableInChinese : PublicSummary
+}
+
 internal data class PreparedChat(val request: ChatRequest, val provider: ProviderAdapter, val trimmed: Boolean)
 
 internal interface ChatStore {
     suspend fun recover()
     suspend fun prepare(id: String, input: String, mode: Mode, expected: String?, requestId: String): PreparedChat
     suspend fun advance(id: String, stage: Stage)
-    suspend fun finish(id: String, stage: Stage, text: String = "", error: ProviderError? = null)
+    suspend fun finish(
+        id: String,
+        stage: Stage,
+        text: String = "",
+        error: ProviderError? = null,
+        summary: PublicSummary? = null,
+    )
 }
 
 internal class ChatEngine(private val store: ChatStore, private val scope: CoroutineScope) {
@@ -70,6 +81,7 @@ internal class ChatEngine(private val store: ChatStore, private val scope: Corou
         val id = request.requestId
         var stage = Stage.CONNECTING
         val approved = StringBuilder()
+        var summary: PublicSummary? = null
         suspend fun advance(next: Stage) {
             store.advance(id, next)
             stage = next
@@ -80,14 +92,32 @@ internal class ChatEngine(private val store: ChatStore, private val scope: Corou
                     check(stage == Stage.CONNECTING)
                     advance(Stage.GENERATING)
                 }
-                ProviderEvent.Progress -> check(stage == Stage.GENERATING)
+                ProviderEvent.Progress -> check(stage == Stage.GENERATING || stage == Stage.THINKING)
+                ProviderEvent.Reasoning -> {
+                    check(stage == Stage.GENERATING || stage == Stage.THINKING)
+                    if (request.model.reasoningStatus == Capability.YES && stage != Stage.THINKING) {
+                        advance(Stage.THINKING)
+                    }
+                }
                 ProviderEvent.Reviewing -> {
-                    check(stage == Stage.GENERATING)
+                    check(stage == Stage.GENERATING || stage == Stage.THINKING)
                     advance(Stage.REVIEWING)
                 }
                 is ProviderEvent.ApprovedText -> {
                     check(stage == Stage.REVIEWING)
                     approved.append(event.text)
+                }
+                is ProviderEvent.ApprovedSummary -> {
+                    check(stage == Stage.REVIEWING)
+                    if (request.model.approvedSummary == Capability.YES &&
+                        event.text.isNotBlank() && event.text.length <= 16_000
+                    ) {
+                        if (event.languageTag?.substringBefore('-').equals("zh", ignoreCase = true)) {
+                            summary = PublicSummary.Chinese(event.text.trim())
+                        } else if (summary == null) {
+                            summary = PublicSummary.UnavailableInChinese
+                        }
+                    }
                 }
                 else -> return@firstOrNull true
             }
@@ -98,7 +128,7 @@ internal class ChatEngine(private val store: ChatStore, private val scope: Corou
             when (terminal) {
                 ProviderEvent.Completed -> {
                     check(stage == Stage.REVIEWING && approved.isNotBlank())
-                    finish(id, Stage.COMPLETED, approved.toString())
+                    finish(id, Stage.COMPLETED, approved.toString(), summary = summary)
                 }
                 ProviderEvent.Filtered -> finish(id, Stage.FILTERED)
                 ProviderEvent.Cancelled -> finish(id, Stage.CANCELLED)
@@ -108,8 +138,14 @@ internal class ChatEngine(private val store: ChatStore, private val scope: Corou
         }
     }
 
-    private suspend fun finish(id: String, stage: Stage, text: String = "", error: ProviderError? = null) {
-        store.finish(id, stage, text, error)
+    private suspend fun finish(
+        id: String,
+        stage: Stage,
+        text: String = "",
+        error: ProviderError? = null,
+        summary: PublicSummary? = null,
+    ) {
+        store.finish(id, stage, text, error, summary)
         if (error != null) errors.tryEmit(error)
     }
 }

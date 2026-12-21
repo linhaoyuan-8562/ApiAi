@@ -43,11 +43,11 @@
     <string name="timeout">响应超时</string>
     <string name="server">服务暂时不可用</string>
     <string name="interrupted">响应中断</string>
-    <string name="connecting">连接中</string>
-    <string name="generating">生成中</string>
-    <string name="reviewing">审核中</string>
+    <string name="connecting">正在连接…</string>
+    <string name="generating">正在生成回复…</string>
+    <string name="reviewing">正在检查回复…</string>
     <string name="cancelled">已停止</string>
-    <string name="filtered">无法生成此回复</string>
+    <string name="filtered">此回复无法显示</string>
     <string name="send">发送</string>
     <string name="stop">停止</string>
     <string name="hint">输入消息</string>
@@ -80,8 +80,7 @@
     <string name="qualification">通过资格、地区与安全审查的服务才会出现在这里。</string>
     <string name="announcement">更新公告</string>
     <string name="announcement_title">V%1$s 更新公告</string>
-    <string name="announcement_layout">手机和 Pad 采用统一的聊天、历史和设置界面。</string>
-    <string name="announcement_offline">历史与主题保存在本机，更新公告可离线阅读。</string>
+    <string name="announcement_layout">手机与 Pad 的聊天栏、输入区和设置统一采用圆角。</string>
     <string name="announcement_save_failed">暂时无法保存公告的已读状态。</string>
     <string name="acknowledge">知道了</string>
     <string name="privacy_rules">隐私与服务规则</string>
@@ -92,4 +91,13 @@
     <string name="session_options">会话操作</string>
     <string name="history_recent">最近</string>
     <string name="history_earlier">更早</string>
+    <string name="saved_connections">已保存连接</string>
+    <string name="no_saved_connections">暂无已保存连接</string>
+    <string name="announcement_connections">服务商管理区分可用服务与已保存连接。</string>
+    <string name="announcement_summary">回复状态使用中文，获准公开的中文摘要可展开查看。</string>
+    <string name="thinking">正在思考…</string>
+    <string name="summary_expand">展开思考摘要</string>
+    <string name="summary_collapse">收起思考摘要</string>
+    <string name="summary_unavailable">暂无中文思考摘要</string>
+    <string name="generation_failed">生成失败</string>
 </resources>

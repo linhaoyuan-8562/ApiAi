@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,7 +34,8 @@ internal fun Models(vm: ClientViewModel, go: (String) -> Unit) {
         if (selected != null && rows.none { it.modelId == selected }) item { Text(stringResource(R.string.retired)) }
         items(rows, key = { it.modelId }) { model ->
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("model-${model.modelId}"),
+                shape = ShapeTokens.Medium,
                 colors = CardDefaults.cardColors(
                     containerColor = if (model.modelId == selected) MaterialTheme.colorScheme.primaryContainer
                     else MaterialTheme.colorScheme.surfaceVariant,
@@ -54,16 +56,29 @@ internal fun Models(vm: ClientViewModel, go: (String) -> Unit) {
 internal fun Providers(vm: ClientViewModel, go: (String) -> Unit) {
     val connections by vm.connections.collectAsStateWithLifecycle()
     val active by vm.active.collectAsStateWithLifecycle()
-    ScrollingList(contentPadding = PaddingValues(16.dp)) {
-        item { Text(stringResource(R.string.providers), style = MaterialTheme.typography.titleLarge) }
+    ScrollingList(contentPadding = PaddingValues(horizontal = PageSpace, vertical = 8.dp)) {
+        item {
+            Text(stringResource(R.string.providers), Modifier.padding(bottom = 16.dp),
+                style = MaterialTheme.typography.titleLarge)
+        }
         item {
             Panel {
-                Text(stringResource(R.string.no_provider))
+                Text(stringResource(R.string.no_provider), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.qualification), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (vm.demoEnabled) Link(R.string.add) { vm.connect { go("chat") } }
             }
         }
+        item(key = "connection-divider") { SectionDivider() }
+        item(key = "saved-connections") {
+            Panel {
+                Text(stringResource(R.string.saved_connections), style = MaterialTheme.typography.titleMedium)
+                if (connections.isEmpty()) {
+                    Text(stringResource(R.string.no_saved_connections), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         items(connections, key = { it.id }) { row ->
+            Spacer(Modifier.height(8.dp))
             Panel {
                 Text(row.aliasLabel, style = MaterialTheme.typography.titleMedium)
                 if (!vm.demoEnabled) Text(stringResource(R.string.archived_connection))

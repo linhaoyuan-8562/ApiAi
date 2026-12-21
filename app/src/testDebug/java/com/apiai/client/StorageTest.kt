@@ -49,15 +49,15 @@ class StorageTest {
         repo.dao.draft(id, "草稿")
         repo.dao.rename(id, "合成标题", 123)
         prefs.setTheme(Appearance.DARK)
-        assertFalse(prefs.hasAcknowledgedAnnouncement("1.0.0").first())
-        prefs.acknowledgeAnnouncement("1.0.0")
+        assertFalse(prefs.hasAcknowledgedAnnouncement("1.0.1").first())
+        prefs.acknowledgeAnnouncement("1.0.1")
         first.close()
 
         val reopened = open()
         val client = ClientRepository(reopened, Preferences(context), store, MockProvider(), "synthetic-demo")
         assertEquals(Appearance.DARK, client.prefs.appearance.first())
-        assertTrue(client.prefs.hasAcknowledgedAnnouncement("1.0.0").first())
-        assertFalse(client.prefs.hasAcknowledgedAnnouncement("1.0.1").first())
+        assertTrue(client.prefs.hasAcknowledgedAnnouncement("1.0.1").first())
+        assertFalse(client.prefs.hasAcknowledgedAnnouncement("1.0.2").first())
         assertEquals(id, client.prefs.lastConversation.first())
         assertEquals("草稿", client.dao.history("标题", 10).first().single().draft)
         assertTrue(client.verified(connection))
@@ -69,7 +69,7 @@ class StorageTest {
         assertTrue(client.dao.history("", 10).first().isEmpty())
         client.clear(true)
         assertEquals(Appearance.SYSTEM, prefs.appearance.first())
-        assertFalse(prefs.hasAcknowledgedAnnouncement("1.0.0").first())
+        assertFalse(prefs.hasAcknowledgedAnnouncement("1.0.1").first())
         reopened.close()
     }
 }

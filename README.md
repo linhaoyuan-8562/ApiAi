@@ -1,6 +1,6 @@
 # ApiAI
 
-Android 手机与 Pad 的本地优先 API 聊天客户端，使用 Kotlin、Compose 和 Room。V1.0.0 正式版处于开发与验收阶段。真实服务准入、真机验收和正式签名待完成。当前代码保留离线历史，Debug 变体提供合成验收流程。
+Android 手机与 Pad 的本地优先 API 聊天客户端，使用 Kotlin、Compose 和 Room。V1.0.1 正式版处于开发与验收阶段。真实服务准入、真机验收和正式签名待完成。当前代码保留离线历史，Debug 变体提供合成验收流程。
 
 ## 安装与构建
 
@@ -10,7 +10,7 @@ Android 手机与 Pad 的本地优先 API 聊天客户端，使用 Kotlin、Comp
 
 ```sh
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
-./gradlew :app:assembleRelease
+./gradlew :app:assembleProfile :app:compileReleaseKotlin
 ```
 
 ## 项目文档

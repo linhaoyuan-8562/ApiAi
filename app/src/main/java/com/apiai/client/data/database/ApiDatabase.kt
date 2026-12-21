@@ -1,6 +1,8 @@
 package com.apiai.client.data.database
 
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "conversation", indices = [Index("updatedAt")])
@@ -29,6 +31,8 @@ internal data class Message(
     val state: String,
     val createdAt: Long,
     val updatedAt: Long,
+    val approvedSummary: String? = null,
+    @ColumnInfo(defaultValue = "0") val summaryUnavailableInChinese: Boolean = false,
 )
 
 @Entity(
@@ -95,8 +99,19 @@ internal interface ClientDao {
     @Query("DELETE FROM message WHERE id = :id")
     suspend fun removeMessage(id: String)
 
-    @Query("UPDATE message SET state = :state, approvedText = :text, updatedAt = :now WHERE id = :id")
-    suspend fun updateAnswer(id: String, state: String, text: String, now: Long)
+    @Query("""
+        UPDATE message SET state = :state, approvedText = :text, updatedAt = :now,
+            approvedSummary = :summary, summaryUnavailableInChinese = :unavailable
+        WHERE id = :id
+    """)
+    suspend fun updateAnswer(
+        id: String,
+        state: String,
+        text: String,
+        now: Long,
+        summary: String? = null,
+        unavailable: Boolean = false,
+    )
 
     @Query("SELECT * FROM generation WHERE finishedAt IS NULL")
     suspend fun unfinished(): List<Generation>
@@ -161,9 +176,17 @@ internal interface ClientDao {
 
 @Database(
     entities = [Conversation::class, Message::class, Generation::class, Connection::class, CachedModel::class],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 internal abstract class ApiDatabase : RoomDatabase() {
     abstract fun client(): ClientDao
+}
+
+
+internal val Migration1To2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE message ADD COLUMN approvedSummary TEXT")
+        db.execSQL("ALTER TABLE message ADD COLUMN summaryUnavailableInChinese INTEGER NOT NULL DEFAULT 0")
+    }
 }

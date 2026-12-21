@@ -1,7 +1,7 @@
-# 发行与维护
+# V1.0.1 发行与维护
 
-[ENGINEERING 第 7–10 节](ENGINEERING.md#7-github-仓库治理与发布) 定义正式发行。GitHub PR 构建使用只读权限，固定 Action 哈希。公开 CI 仅上传测试报告。正式签名由有权维护者保管，完成 G1–G7 后以受验 commit 构建并分发 v1.0.0。
+[PRD §8](PRD.md) 定义正式发布条件。保留 com.apiai.client，versionName 1.0.1，核对旧分发码为 2 后选用 code 3。正式签名、许可版权、合规、手机及 Pad 体验、覆盖安装和真机性能证据须在发布前完成。
 
-`release.yml` 手动运行 `scripts/check_release.py`，校验标签、Android 版本和门禁记录。它是构建前置检查。正式签名、签名核验、合法服务验收、安装实测和上传见 [工程文档](ENGINEERING.md#10-g1g7-正式发布清单初始全待本次验证)。
+公开 CI 用只读权限，上传测试报告。release.yml 在预检时核对标签、构建版本与门禁。全部通过后才创建 v1.0.1 标签并在 GitHub Releases 分发已验签 APK、SHA-256、实际更新内容及安装说明。内部 APK 只用于合成验证和受控真机验收。
 
-保留 applicationId 和版本递增。发布前核对旧 APK 与正式签名证书；签名不同时 Android 拒绝覆盖安装，须单独核验数据转移方案。回退以兼容源码回退并发布更高 versionCode 为主，验证 schema 兼容。APK 和 SHA-256 作为 Release 附件上传。历史模拟 APK 可通过 README 的原提交链接获取。
+覆盖安装需核对旧证书与正式证书，保持应用身份与 Room v1→v2 兼容。回退用经验证的修复源码和更高 versionCode 发布，防止低版本直接降级导致数据不兼容。旧版兼容记录见 [归档](archive/v1.0.0/RELEASE_MAINTENANCE.md)。

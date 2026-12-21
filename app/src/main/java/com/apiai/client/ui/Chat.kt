@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
@@ -32,6 +33,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
@@ -58,11 +60,12 @@ internal fun Chat(vm: ClientViewModel, expanded: Boolean, go: (String) -> Unit) 
     val connections by vm.connections.collectAsStateWithLifecycle()
     val messages by vm.messages.collectAsStateWithLifecycle()
     val row = conversation
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp).testTag("chat-column")) {
         val model = models.firstOrNull {
             vm.demoEnabled && it.connectionId == row?.credentialId && it.modelId == row?.modelId
         }
-        Surface(color = MaterialTheme.colorScheme.surface) {
+        Surface(color = MaterialTheme.colorScheme.surface, shape = ShapeTokens.Large,
+            modifier = Modifier.fillMaxWidth().testTag("chat-top-bar")) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (!expanded) IconButton(onClick = { go("history") }) {
                     Icon(Icons.Default.Menu, stringResource(R.string.history))
@@ -82,7 +85,6 @@ internal fun Chat(vm: ClientViewModel, expanded: Boolean, go: (String) -> Unit) 
                 }
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         if (row == null) {
             Column(Modifier.fillMaxWidth().padding(PageSpace)) {
                 Text(stringResource(R.string.no_provider), style = MaterialTheme.typography.titleLarge)
@@ -129,7 +131,7 @@ internal fun Chat(vm: ClientViewModel, expanded: Boolean, go: (String) -> Unit) 
                 ScrollingList(
                     Modifier.weight(1f).fillMaxWidth(), state = state, reverseLayout = true,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    contentPadding = PaddingValues(vertical = 12.dp),
                 ) {
                     items(list, key = { it.id }, contentType = { it.role }) { message ->
                         Column(Modifier.animateItem(fadeInSpec = tween(Motion.Message))) {
@@ -154,8 +156,8 @@ internal fun Chat(vm: ClientViewModel, expanded: Boolean, go: (String) -> Unit) 
                 }
             }
             if (connected) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Surface(color = MaterialTheme.colorScheme.surface) {
+                Surface(color = MaterialTheme.colorScheme.surface, shape = ShapeTokens.ExtraLarge,
+                    modifier = Modifier.fillMaxWidth().testTag("chat-composer")) {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -173,7 +175,7 @@ internal fun Chat(vm: ClientViewModel, expanded: Boolean, go: (String) -> Unit) 
                                     true
                                 } else false
                             },
-                            enabled = editable, maxLines = 4, shape = ComposerShape,
+                            enabled = editable, maxLines = 4, shape = ShapeTokens.ExtraLarge,
                             placeholder = { Text(stringResource(R.string.hint)) },
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                             keyboardActions = KeyboardActions(onSend = { if (draft.composition == null) send() }),
@@ -182,6 +184,7 @@ internal fun Chat(vm: ClientViewModel, expanded: Boolean, go: (String) -> Unit) 
                         Button(
                             onClick = { if (stopping) vm.stop() else send() },
                             enabled = stopping || editable && draft.text.isNotBlank(),
+                            shape = ShapeTokens.Pill,
                             modifier = Modifier.heightIn(min = TouchTarget),
                         ) {
                             AnimatedContent(stopping, transitionSpec = {
@@ -238,11 +241,17 @@ private fun Bubble(message: Message, cache: RenderCache) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (user) Alignment.End else Alignment.Start) {
         Column(
             Modifier.fillMaxWidth(if (user) .85f else 1f)
-                .background(background, PanelShape).padding(16.dp),
+                .background(background, ShapeTokens.Large).padding(16.dp),
         ) {
             if (message.state == "COMPLETED") {
                 if (user) SelectionContainer { Text(message.approvedText, color = colors.onPrimaryContainer) }
-                else RichText(message.approvedText, cache)
+                else {
+                    if (message.approvedSummary != null || message.summaryUnavailableInChinese) {
+                        SummaryDisclosure(message.approvedSummary)
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    RichText(message.approvedText, cache)
+                }
                 if (!user) {
                     val clipboard = LocalClipboard.current
                     val scope = rememberCoroutineScope()
@@ -254,13 +263,39 @@ private fun Bubble(message: Message, cache: RenderCache) {
                 val status = when (message.state) {
                     "CONNECTING" -> R.string.connecting
                     "GENERATING" -> R.string.generating
+                    "THINKING" -> R.string.thinking
                     "REVIEWING" -> R.string.reviewing
                     "CANCELLED" -> R.string.cancelled
                     "INTERRUPTED" -> R.string.interrupted
                     "FILTERED" -> R.string.filtered
-                    else -> R.string.failure
+                    else -> R.string.generation_failed
                 }
                 Text(stringResource(status), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun SummaryDisclosure(summary: String?) {
+    if (summary == null) {
+        Text(stringResource(R.string.summary_unavailable), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    // Persist the expansion flag only. The approved text stays in Room.
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Surface(
+        shape = ShapeTokens.Medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp)) {
+            Link(if (expanded) R.string.summary_collapse else R.string.summary_expand) {
+                expanded = !expanded
+            }
+            if (expanded) SelectionContainer {
+                Text(summary, Modifier.padding(bottom = 12.dp))
             }
         }
     }

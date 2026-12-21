@@ -14,8 +14,8 @@ android {
         applicationId = "com.apiai.client"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.0"
+        versionCode = 3
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -23,13 +23,25 @@ android {
         debug {
             versionNameSuffix = "-internal"
         }
+        create("profile") {
+            initWith(getByName("debug"))
+            isDebuggable = false
+            applicationIdSuffix = ".profile"
+            versionNameSuffix = "-profile-internal"
+        }
     }
 
     sourceSets["androidTest"].assets.srcDir("$projectDir/schemas")
+    sourceSets["test"].resources.srcDir("$projectDir/schemas")
+    sourceSets["profile"].java.srcDir("src/debug/java")
+    sourceSets["profile"].res.srcDir("src/debug/res")
     testOptions.unitTests {
         isIncludeAndroidResources = true
         all {
             it.maxHeapSize = "1024m"
+            providers.gradleProperty("apiaiVisualEvidenceDir").orNull?.let { directory ->
+                it.systemProperty("apiai.visualEvidenceDir", directory)
+            }
             it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
         }
     }

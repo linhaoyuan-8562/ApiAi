@@ -1,6 +1,11 @@
 package com.apiai.client.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -33,17 +38,7 @@ internal fun Settings(
         item {
             Panel {
                 Text(stringResource(R.string.theme), style = MaterialTheme.typography.titleMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Appearance.entries.forEach { option ->
-                        val label = when (option) {
-                            Appearance.SYSTEM -> R.string.system
-                            Appearance.DARK -> R.string.dark
-                            Appearance.LIGHT -> R.string.light
-                        }
-                        FilterChip(theme == option, { vm.theme(option) }, { Text(stringResource(label)) },
-                            modifier = Modifier.heightIn(min = TouchTarget))
-                    }
-                }
+                ThemeOptions(theme, vm::theme)
             }
         }
         item {
@@ -78,5 +73,48 @@ internal fun Settings(
             },
             confirmButton = { Link(R.string.acknowledge) { privacy = false } },
         )
+    }
+}
+
+
+@Composable
+private fun ThemeOptions(theme: Appearance, select: (Appearance) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stack = maxWidth / LocalDensity.current.fontScale < 270.dp
+        if (stack) {
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Appearance.entries.forEach { option ->
+                    ThemeOption(option, theme == option, { select(option) }, Modifier.fillMaxWidth())
+                }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Appearance.entries.forEach { option ->
+                    ThemeOption(option, theme == option, { select(option) }, Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeOption(option: Appearance, selected: Boolean, click: () -> Unit, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val label = when (option) {
+        Appearance.SYSTEM -> R.string.system
+        Appearance.DARK -> R.string.dark
+        Appearance.LIGHT -> R.string.light
+    }
+    Surface(
+        modifier = modifier.heightIn(min = TouchTarget),
+        shape = ShapeTokens.Small,
+        color = if (selected) colors.primaryContainer else colors.surfaceVariant,
+        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+    ) {
+        Box(Modifier.selectable(selected, role = Role.RadioButton, onClick = click).padding(8.dp),
+            contentAlignment = Alignment.Center) {
+            Text(stringResource(label))
+        }
     }
 }

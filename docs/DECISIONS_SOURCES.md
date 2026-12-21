@@ -35,3 +35,10 @@
 - D13 生产变体冻结真实服务，移除合成实现；正式 APK 通过 GitHub Releases 分发。
 - D14 远端 CI JDK 改用 runner 可用的 21.0.13。云端基线以 Temurin 21.0.8+9 核验。
 - D15 GitHub runner 缺少 sdkmanager 时，从 Google 安装并核对 Android CLI Tools 12.0 SHA-256，沿用已接受的 Android SDK 许可。
+
+## V1.0.1 决策
+
+- D16 以实际 V1.0.0 内部包的源码分支和 versionCode 2 为基线，保留 main 历史。
+- D17 使用 PRD 提出的 12/16/20/24dp 与 40×2dp 短线，正常字形横向分段，大字体时改堆叠。深浅配色整组切换以保证前景/背景在同一帧更新。
+- D18 仅在完成态写入获准摘要与语言状态，使用非破坏性 Room 迁移，摘要不进入对话上下文。
+- D19 Profile 变体用独立应用 ID 和合成数据，与生产产物隔离。

@@ -10,6 +10,7 @@ import com.apiai.client.app.ClientApplication
 import java.io.File
 import javax.crypto.KeyGenerator
 import org.junit.Rule
+import org.junit.Assert.assertEquals
 import kotlinx.coroutines.flow.first
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,13 +37,16 @@ class ChatScreenTest {
 
     @org.junit.After fun clearFixture() {
         val application = ui.activity.application as DemoTestApplication
-        kotlinx.coroutines.runBlocking { application.container.client.clear(true) }
+        ui.activityRule.scenario.close()
+        kotlinx.coroutines.runBlocking {
+            kotlinx.coroutines.withTimeout(5000) { application.container.client.clear(true) }
+        }
     }
 
     private fun enter() {
         waitText("开始模拟体验")
         ui.onNodeWithText("开始模拟体验").performScrollTo().performClick()
-        waitText("V1.0.0-internal 更新公告")
+        waitText("V1.0.1-internal 更新公告")
         ui.onNodeWithText("知道了").performClick()
         waitText("输入模拟消息")
     }
@@ -61,6 +65,15 @@ class ChatScreenTest {
         ui.onNodeWithText("模拟排版").performClick()
         waitText("想聊点什么？")
         ui.onNodeWithText("这是本地模拟回复。").assertDoesNotExist()
+        ui.onNodeWithText("输入模拟消息").performTextInput("合成摘要示例")
+        ui.onNodeWithText("发送").performClick()
+        waitText("展开思考摘要")
+        val summary = "合成示例演示表格、代码块与公式的排版。"
+        ui.onNodeWithText(summary).assertDoesNotExist()
+        ui.onNodeWithText("展开思考摘要").performClick()
+        ui.onNodeWithText(summary).assertIsDisplayed()
+        ui.onNodeWithText("收起思考摘要").performClick()
+        ui.onNodeWithText(summary).assertDoesNotExist()
     }
 
     @Test @Config(qualifiers = "w720dp-h393dp-land")
@@ -70,7 +83,7 @@ class ChatScreenTest {
             org.robolectric.RuntimeEnvironment.setFontScale(2f)
             ui.activityRule.scenario.recreate()
             waitText("输入模拟消息")
-            ui.onNodeWithText("V1.0.0-internal 更新公告").assertDoesNotExist()
+            ui.onNodeWithText("V1.0.1-internal 更新公告").assertDoesNotExist()
             org.junit.Assert.assertEquals(2f, ui.activity.resources.configuration.fontScale, 0.01f)
             ui.onNodeWithText("发送").assertIsDisplayed()
             ui.onNodeWithText("输入模拟消息").assertIsDisplayed()
@@ -91,5 +104,23 @@ class ChatScreenTest {
         ui.onNodeWithText("新会话").assertIsDisplayed()
         ui.onNodeWithText("输入模拟消息").performTextInput("模拟草稿")
         ui.onNodeWithText("模拟草稿").assertIsDisplayed()
+        val toolbar = ui.onNodeWithTag("chat-top-bar").getUnclippedBoundsInRoot()
+        val composer = ui.onNodeWithTag("chat-composer").getUnclippedBoundsInRoot()
+        assertEquals(toolbar.left, composer.left)
+        assertEquals(toolbar.right, composer.right)
+        repeat(10) {
+            ui.onNodeWithContentDescription("设置").performClick()
+            ui.onNodeWithText("关于").assertExists()
+            ui.onNodeWithContentDescription("返回").performClick()
+            ui.onNodeWithText("模拟草稿").assertIsDisplayed()
+            assertEquals(toolbar, ui.onNodeWithTag("chat-top-bar").getUnclippedBoundsInRoot())
+        }
+        repeat(10) {
+            ui.onNodeWithContentDescription("选择模拟模型").performClick()
+            ui.onNodeWithTag("model-demo").performClick()
+            ui.waitUntil(10000) { ui.onAllNodesWithTag("model-demo").fetchSemanticsNodes().isEmpty() }
+            ui.onNodeWithText("模拟草稿").assertIsDisplayed()
+        }
+        assertEquals(1, kotlinx.coroutines.runBlocking { repo.dao.history("", 50).first().size })
     }
 }

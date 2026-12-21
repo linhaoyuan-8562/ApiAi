@@ -24,6 +24,80 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class EngineTest {
+    @Test fun summaryIsCommittedOnlyWithApprovedAnswerAndNeverBecomesContext() = runBlocking {
+        val app = RuntimeEnvironment.getApplication()
+        val db = Room.inMemoryDatabaseBuilder(app, ApiDatabase::class.java).build()
+        val key = KeyGenerator.getInstance("AES").generateKey()
+        val secrets = PrivateStore(File(app.noBackupFilesDir, "summary-fixture")) { key }
+        val prefs = Preferences(app)
+        val mock = MockProvider(interval = 0)
+        val initial = ClientRepository(db, prefs, secrets, mock, "synthetic-demo")
+        initial.connect()
+        val id = initial.create("demo-format")
+        val events = CompletableDeferred<Unit>()
+        var previous: List<Turn> = emptyList()
+        var phase: List<ProviderEvent> = emptyList()
+        var wait = false
+        var allowsSummary = true
+        val adapter = object : ProviderAdapter by mock {
+            override suspend fun catalog() = mock.catalog().map {
+                it.copy(approvedSummary = if (allowsSummary) Capability.YES else Capability.UNKNOWN)
+            }
+            override fun chat(request: ChatRequest) = flow {
+                previous = request.history
+                emit(ProviderEvent.Accepted)
+                emit(ProviderEvent.Reasoning)
+                emit(ProviderEvent.Reviewing)
+                phase.forEach { emit(it) }
+                if (wait) {
+                    events.complete(Unit)
+                    awaitCancellation()
+                }
+                emit(ProviderEvent.Completed)
+                emit(ProviderEvent.ApprovedSummary("迟到摘要", "zh-CN"))
+            }
+        }
+        val repo = ClientRepository(db, prefs, secrets, adapter, "synthetic-demo")
+        val engine = ChatEngine(RoomChatStore(repo), this)
+        val text = ProviderEvent.ApprovedText("获准回复")
+        val chinese = ProviderEvent.ApprovedSummary("公开摘要", "zh-CN")
+        suspend fun send(vararg newEvents: ProviderEvent): Message {
+            phase = newEvents.toList()
+            assertTrue(engine.send(id, "合成问题"))
+            withTimeout(10000) { engine.active.first { it == null } }
+            return repo.dao.recent(id, 1).single()
+        }
+        val completed = send(chinese, text)
+        assertEquals("公开摘要", completed.approvedSummary)
+        val english = send(ProviderEvent.ApprovedSummary("Public summary", "en"), text)
+        assertNull(english.approvedSummary)
+        assertTrue(english.summaryUnavailableInChinese)
+        assertEquals(listOf(Turn("合成问题", "获准回复")), previous)
+        val absent = send(text)
+        assertNull(absent.approvedSummary)
+        assertFalse(absent.summaryUnavailableInChinese)
+        val refused = send(chinese, text, ProviderEvent.Filtered)
+        assertEquals("FILTERED", refused.state)
+        assertNull(refused.approvedSummary)
+        assertEquals("", refused.approvedText)
+        allowsSummary = false
+        assertNull(send(chinese, text).approvedSummary)
+        allowsSummary = true
+        wait = true
+        phase = listOf(chinese, text)
+        engine.send(id, "取消")
+        withTimeout(10000) { events.await() }
+        val pending = repo.dao.recent(id, 1).single()
+        assertEquals("REVIEWING", pending.state)
+        assertNull(pending.approvedSummary)
+        assertEquals("", pending.approvedText)
+        engine.stopAndWait()
+        assertEquals("CANCELLED", repo.dao.recent(id, 1).single().state)
+        assertNull(repo.dao.recent(id, 1).single().approvedSummary)
+        assertTrue(repo.dao.recent(id, 20).none { it.approvedSummary == "迟到摘要" })
+        db.close()
+    }
+
     @Test fun tenTurnsAndTerminalStates() = runBlocking {
         val app = RuntimeEnvironment.getApplication()
         val db = Room.inMemoryDatabaseBuilder(app, ApiDatabase::class.java).build()

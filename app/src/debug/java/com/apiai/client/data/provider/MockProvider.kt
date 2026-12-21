@@ -22,6 +22,8 @@ internal class MockProvider(
     private val interval: Long = 350,
     private val permitted: Boolean = true,
     private val directory: (() -> List<ModelDescriptor>)? = null,
+    private val formatSummary: ProviderEvent.ApprovedSummary? =
+        ProviderEvent.ApprovedSummary("合成示例演示表格、代码块与公式的排版。", "zh-CN"),
 ) : ProviderAdapter {
     override val spec = ProviderSpec(
         providerId = "mock",
@@ -39,7 +41,10 @@ internal class MockProvider(
 
     override suspend fun catalog() = directory?.invoke() ?: listOf(
         ModelDescriptor("demo", "模拟文字", Capability.YES, Capability.YES, System.currentTimeMillis()),
-        ModelDescriptor("demo-format", "模拟排版", Capability.YES, Capability.YES, System.currentTimeMillis()),
+        ModelDescriptor(
+            "demo-format", "模拟排版", Capability.YES, Capability.YES, System.currentTimeMillis(),
+            approvedSummary = Capability.YES, reasoningStatus = Capability.YES,
+        ),
     )
 
     override fun chat(request: ChatRequest) = flow {
@@ -51,6 +56,7 @@ internal class MockProvider(
         }
         delay(interval)
         emit(ProviderEvent.Accepted)
+        if (request.model.reasoningStatus == Capability.YES) emit(ProviderEvent.Reasoning)
         delay(interval)
         if (outcome == Outcome.FAIL) {
             emit(ProviderEvent.Failure(failure))
@@ -87,6 +93,7 @@ internal class MockProvider(
             emit(ProviderEvent.Filtered)
             return@flow
         }
+        if (request.model.modelId == "demo-format") formatSummary?.let { emit(it) }
         emit(ProviderEvent.ApprovedText(candidate.toString()))
         emit(ProviderEvent.Completed)
     }

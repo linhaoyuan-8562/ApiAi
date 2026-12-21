@@ -1,9 +1,9 @@
 {
-  "G1": {"status": "PASS", "evidence": "V01–V13 in PRD.md mapped to T01–T13 in ENGINEERING.md"},
-  "G2": {"status": "BLOCKED", "evidence": "See provider-review.md and status.md for unresolved release risks"},
-  "G3": {"status": "PASS", "evidence": "Owner confirmed docs/design/v1-ui-review.html in the upgrade conversation"},
-  "G4": {"status": "BLOCKED", "evidence": "Real-provider path requires admission"},
-  "G5": {"status": "BLOCKED", "evidence": "Cloud build and 16 tests passed. Device migration, accessibility and performance evidence pending in test-results.md"},
-  "G6": {"status": "NOT_RUN", "evidence": ""},
-  "G7": {"status": "BLOCKED", "evidence": "Production signing, license, device and provider verification outstanding"}
+  "G1": {"status": "PASS", "evidence": "R101-01–R101-10 in docs/PRD.md"},
+  "G2": {"status": "BLOCKED", "evidence": "No admitted production provider"},
+  "G3": {"status": "NOT_RUN", "evidence": "V1.0.1 UI review pending"},
+  "G4": {"status": "BLOCKED", "evidence": "Real service eligibility and functional proof pending"},
+  "G5": {"status": "NOT_RUN", "evidence": "V1.0.1 verification pending"},
+  "G6": {"status": "NOT_RUN", "evidence": "Physical phone and Pad acceptance pending"},
+  "G7": {"status": "BLOCKED", "evidence": "Production signing, installation, license and provider gates pending"}
 }

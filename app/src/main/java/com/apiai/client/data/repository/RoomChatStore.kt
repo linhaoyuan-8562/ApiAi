@@ -69,13 +69,18 @@ internal class RoomChatStore(private val repo: ClientRepository) : ChatStore {
         }
     }
 
-    override suspend fun finish(id: String, stage: Stage, text: String, error: ProviderError?) {
+    override suspend fun finish(
+        id: String, stage: Stage, text: String, error: ProviderError?, summary: PublicSummary?,
+    ) {
         repo.db.withTransaction {
             val row = dao.pending(id) ?: return@withTransaction
             val now = System.currentTimeMillis()
             dao.update(row.copy(state = stage.name, finishedAt = now, finishReason = stage.name,
                 errorCategory = error?.name))
-            dao.updateAnswer(row.assistantMessageId, stage.name, text, now)
+            val visible = summary.takeIf { stage == Stage.COMPLETED }
+            dao.updateAnswer(row.assistantMessageId, stage.name, text, now,
+                summary = (visible as? PublicSummary.Chinese)?.text,
+                unavailable = visible == PublicSummary.UnavailableInChinese)
             dao.touch(row.conversationId, now)
             if (stage == Stage.COMPLETED) {
                 val question = dao.recent(row.conversationId, 2).getOrNull(1)

@@ -34,6 +34,7 @@ internal data class ModelDescriptor(
     val imageInput: Capability = Capability.UNKNOWN,
     val nativeAttachment: Capability = Capability.UNKNOWN,
     val nativeSearch: Capability = Capability.UNKNOWN,
+    val reasoningStatus: Capability = Capability.UNKNOWN,
 ) {
     val canChat get() = textChat == Capability.YES && lifecycle == Lifecycle.AVAILABLE
 }
@@ -53,8 +54,12 @@ internal data class ChatRequest(
 internal sealed interface ProviderEvent {
     data object Accepted : ProviderEvent
     data object Progress : ProviderEvent
+    data object Reasoning : ProviderEvent
     data object Reviewing : ProviderEvent
     data class ApprovedText(val text: String) : ProviderEvent
+
+    // Issued only after approval to display this public summary, independently of the answer.
+    data class ApprovedSummary(val text: String, val languageTag: String?) : ProviderEvent
     data object Completed : ProviderEvent
     data object Filtered : ProviderEvent
     data object Cancelled : ProviderEvent

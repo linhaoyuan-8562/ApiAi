@@ -11,7 +11,7 @@ def check(ref: str, version_code: str) -> None:
     config = (ROOT / "app/build.gradle.kts").read_text()
     version, = re.findall(r'versionName\s*=\s*"(\d+\.\d+\.\d+)"', config)
     code, = re.findall(r'versionCode\s*=\s*(\d+)', config)
-    if ref != f"refs/tags/v{version}" or version_code != code or int(code) <= 1:
+    if ref != f"refs/tags/v{version}" or version_code != code or int(code) <= 2:
         raise SystemExit("Tag, Android versionCode or versionName is inconsistent.")
     records = json.loads((ROOT / "docs/release-gates.json").read_text())
     unmet = []

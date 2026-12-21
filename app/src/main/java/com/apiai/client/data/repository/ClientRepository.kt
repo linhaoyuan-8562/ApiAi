@@ -103,6 +103,13 @@ internal class ClientRepository(
         val provider = checkNotNull(provider)
         val model = provider.catalog().single { it.canChat && it.modelId == target }
         check(dao.hasModel(connection, model.modelId))
+        if (selected != null) {
+            val current = prefs.lastConversation.first()?.let { dao.conversation(it) }
+            if (current?.credentialId == connection && current.modelId == target) {
+                if (prefs.model(connection).first() != target) prefs.choose(connection, target)
+                return@withLock current.id
+            }
+        }
         val now = System.currentTimeMillis()
         val id = UUID.randomUUID().toString()
         dao.insert(Conversation(id, "新会话", provider.spec.providerId, connection, model.modelId, now, now))

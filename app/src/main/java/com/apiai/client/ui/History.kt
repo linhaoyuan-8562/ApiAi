@@ -46,9 +46,10 @@ internal fun History(vm: ClientViewModel, go: (String) -> Unit) {
                     if (!vm.demoEnabled || active == null) go("providers") else vm.newChat { go("chat") }
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = TouchTarget),
+                shape = ShapeTokens.Pill,
             ) { Text(stringResource(R.string.new_chat)) }
             OutlinedTextField(query.first, vm::filter, Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text(stringResource(R.string.search)) }, shape = PanelShape)
+                label = { Text(stringResource(R.string.search)) }, shape = ShapeTokens.Medium)
         }
         ScrollingList(
             modifier = Modifier.weight(1f),
@@ -77,7 +78,7 @@ internal fun History(vm: ClientViewModel, go: (String) -> Unit) {
                         ),
                         color = if (selected) MaterialTheme.colorScheme.primaryContainer
                             else MaterialTheme.colorScheme.surface,
-                        shape = PanelShape,
+                        shape = ShapeTokens.Medium,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(
