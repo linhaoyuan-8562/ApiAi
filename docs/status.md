@@ -4,8 +4,9 @@
 
 此次附件仅包含文档；4742.jpg 和 4746.mp4 的反馈依据文档描述。对照 [PRD](PRD.md) 的横屏序列做合成回归。设备帧时间、触控延迟、热状态及覆盖安装需真机实际测量。
 
-正式发行 BLOCKED：无已准入的真实服务、正式签名、许可版权和手机/Pad 真机证据。保留原安全规范，并继续 V1.0.1 的 UI、摘要、迁移和测量准备。
+真实服务仍无已准入适配器。验收 APK 支持离线界面、数据迁移与模拟交互。
 
 - S1–S3 云端实现：圆角、限宽、连接短线、审核后公开摘要、中文状态及离线公告。Room schema 已升至 v2，v1 导出文件保持原样。
 - S4–S5 云端回归 PASS：22 项测试、Lint 0 错误，Profile 和 Debug 构建、生产源码及 Manifest 静态检查、[GitHub Actions](https://github.com/linhaoyuan-8562/ApiAi/actions/runs/50785473211) 均通过。实际帧/P95、TalkBack、键盘和设备窗口变化待测。
-- S6 NOT_RUN：adb 无设备。S7 BLOCKED：待合格真实服务、两类真机验收、正式签名及许可与版权确认。用户已授权在门禁通过后直接分发正式 APK。此轮只推源码及证据，不创建正式标签或上传内部 APK。
+- 手机与 Pad 实机体验、性能和覆盖安装尚未测量。E01 允许这些事项在 APK 交付后进行。
+- 用户确认本次验收 APK 及所含依赖的公开分发权，并授权上传。实际产物 [ApiAI-v1.0.1-internal.apk](https://raw.githubusercontent.com/linhaoyuan-8562/ApiAi/1312b482116d210984c799d4285d9a40f0406793/artifacts/ApiAI-v1.0.1-internal.apk) 为 versionCode 3、com.apiai.client。已从 GitHub 回下载核对 11,268,052 字节及 SHA-256，调试证书与 V1.0.0 验收包匹配。

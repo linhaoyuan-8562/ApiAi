@@ -54,6 +54,8 @@ jobs:
           apk=app/build/outputs/apk/debug/app-debug.apk
           tools="$ANDROID_HOME/build-tools/35.0.0"
           "$tools/apksigner" verify "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          sha256sum "$apk" > app/build/reports/apk-sha256.txt
           "$tools/aapt" dump permissions "$apk" > "$RUNNER_TEMP/permissions.txt"
           if grep -Eq 'android.permission.(INTERNET|REQUEST_INSTALL_PACKAGES)' "$RUNNER_TEMP/permissions.txt"; then
             exit 1
