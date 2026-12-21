@@ -119,6 +119,9 @@ internal interface ClientDao {
     @Query("SELECT * FROM model_cache WHERE connectionId = :id ORDER BY modelId")
     fun models(id: String): Flow<List<CachedModel>>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM model_cache WHERE connectionId = :connection AND modelId = :model)")
+    suspend fun hasModel(connection: String, model: String): Boolean
+
     @Query("DELETE FROM model_cache WHERE connectionId = :id")
     suspend fun clearModels(id: String)
 

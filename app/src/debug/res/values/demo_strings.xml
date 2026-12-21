@@ -1,0 +1,15 @@
+<resources>
+    <string name="mock_notice">模拟测试版 · 仅限本地体验</string>
+    <string name="enter">开始模拟体验</string>
+    <string name="providers">模拟连接</string>
+    <string name="failure">操作失败，请检查模拟连接后重试。</string>
+    <string name="privacy">模拟版仅使用本地预设回复。历史保存在应用沙盒内，卸载后无法恢复。请勿输入密钥或私人信息。</string>
+    <string name="verify">重新验证</string>
+    <string name="verified">模拟连接验证通过</string>
+    <string name="add">添加模拟连接</string>
+    <string name="connecting_demo">正在验证模拟连接…</string>
+    <string name="hint">输入模拟消息</string>
+    <string name="replace">将替换最近一轮对话，并重新请求模拟回复。</string>
+    <string name="models">选择模拟模型</string>
+    <string name="example">选择「模拟排版」可查看表格、代码和公式。</string>
+</resources>

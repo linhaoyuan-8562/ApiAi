@@ -3,10 +3,10 @@ package com.apiai.client
 import androidx.compose.ui.test.*
 import androidx.room.Room
 import com.apiai.client.data.database.ApiDatabase
-import com.apiai.client.presentation.AppContainer
+import com.apiai.client.app.AppContainer
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.apiai.client.data.secrets.PrivateStore
-import com.apiai.client.presentation.ClientApplication
+import com.apiai.client.app.ClientApplication
 import java.io.File
 import javax.crypto.KeyGenerator
 import org.junit.Rule
@@ -42,13 +42,18 @@ class ChatScreenTest {
     private fun enter() {
         waitText("开始模拟体验")
         ui.onNodeWithText("开始模拟体验").performScrollTo().performClick()
+        waitText("V1.0.0-internal 更新公告")
+        ui.onNodeWithText("知道了").performClick()
         waitText("输入模拟消息")
     }
 
     @Test @Config(qualifiers = "w393dp-h852dp-port")
     fun sendAndChangeModel() {
         enter()
-        ui.onNode(hasSetTextAction()).performTextInput("合成问题")
+        ui.onNodeWithContentDescription("历史会话").performClick()
+        ui.onNodeWithText("历史会话").assertIsDisplayed()
+        ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        ui.onNodeWithText("输入模拟消息").performTextInput("合成问题")
         ui.onNodeWithText("发送").performClick()
         waitText("这是本地模拟回复。")
         ui.onNodeWithText("复制").assertExists()
@@ -58,13 +63,14 @@ class ChatScreenTest {
         ui.onNodeWithText("这是本地模拟回复。").assertDoesNotExist()
     }
 
-    @Test @Config(qualifiers = "w800dp-h393dp-land")
+    @Test @Config(qualifiers = "w720dp-h393dp-land")
     fun largeFontLandscape() {
         enter()
         try {
             org.robolectric.RuntimeEnvironment.setFontScale(2f)
             ui.activityRule.scenario.recreate()
             waitText("输入模拟消息")
+            ui.onNodeWithText("V1.0.0-internal 更新公告").assertDoesNotExist()
             org.junit.Assert.assertEquals(2f, ui.activity.resources.configuration.fontScale, 0.01f)
             ui.onNodeWithText("发送").assertIsDisplayed()
             ui.onNodeWithText("输入模拟消息").assertIsDisplayed()

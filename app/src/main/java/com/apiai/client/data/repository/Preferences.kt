@@ -14,6 +14,7 @@ internal class Preferences(context: Context) {
     private val store = context.store
     private val theme = stringPreferencesKey("theme")
     private val last = stringPreferencesKey("lastConversationId")
+    private val acknowledgedAnnouncement = stringPreferencesKey("lastAcknowledgedAnnouncementVersion")
     private val active = stringPreferencesKey("connectionId")
 
     private fun modelKey(id: String) = stringPreferencesKey("model-$id")
@@ -38,6 +39,13 @@ internal class Preferences(context: Context) {
             if (id == null) it.remove(active) else it[active] = id
             it.remove(last)
         }
+    }
+
+    fun hasAcknowledgedAnnouncement(version: String) =
+        store.data.map { it[acknowledgedAnnouncement] == version }
+
+    suspend fun acknowledgeAnnouncement(version: String) {
+        store.edit { it[acknowledgedAnnouncement] = version }
     }
 
     suspend fun reset() { store.edit { it.clear() } }

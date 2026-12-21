@@ -4,7 +4,12 @@ import androidx.room.withTransaction
 import com.apiai.client.data.database.ApiDatabase
 import com.apiai.client.data.database.Connection
 import com.apiai.client.data.database.Conversation
-import com.apiai.client.data.provider.MockProvider
+import com.apiai.client.domain.model.ProviderAdapter
+import com.apiai.client.domain.policy.ProviderAdmission
+import java.io.FileNotFoundException
+import java.security.GeneralSecurityException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import com.apiai.client.data.secrets.SecretStore
 import com.apiai.client.data.database.CachedModel
 import com.apiai.client.domain.model.ModelDescriptor
@@ -17,17 +22,20 @@ internal class ClientRepository(
     val db: ApiDatabase,
     val prefs: Preferences,
     private val secrets: SecretStore,
-    val provider: MockProvider,
+    val provider: ProviderAdapter?,
+    private val demoCredential: String? = null,
 ) {
     val dao = db.client()
     private val changes = Mutex()
 
     suspend fun connect() = changes.withLock {
-        check(provider.validate())
+        val provider = checkNotNull(provider)
+        val secret = checkNotNull(demoCredential)
+        check(ProviderAdmission.permitsDemo(provider.spec) && provider.validate())
         val catalog = provider.catalog().filter { it.canChat }
         val id = UUID.randomUUID().toString()
         val spec = provider.spec
-        secrets.put(id, DEMO.encodeToByteArray())
+        secrets.put(id, secret.encodeToByteArray())
         try {
             db.withTransaction {
                 dao.save(Connection(id, spec.providerId, spec.label + " · " + id.take(4), id,
@@ -35,7 +43,9 @@ internal class ClientRepository(
                 dao.cache(catalog.map { it.cached(id) })
             }
         } catch (failure: Exception) {
-            secrets.delete(id)
+            withContext(NonCancellable) {
+                if (dao.connection(id) == null) secrets.delete(id)
+            }
             throw failure
         }
         prefs.choose(id, catalog.firstOrNull()?.modelId)
@@ -49,7 +59,7 @@ internal class ClientRepository(
 
     suspend fun refresh(id: String) = changes.withLock {
         check(verified(id))
-        val catalog = provider.catalog().filter { it.canChat }
+        val catalog = checkNotNull(provider).catalog().filter { it.canChat }
         db.withTransaction {
             dao.clearModels(id)
             dao.cache(catalog.map { it.cached(id) })
@@ -63,10 +73,20 @@ internal class ClientRepository(
     }
 
     suspend fun verified(id: String): Boolean {
+        val adapter = provider ?: return false
+        val secret = demoCredential ?: return false
         val connection = dao.connection(id) ?: return false
-        return connection.providerId == provider.spec.providerId &&
-            connection.policyVersion == provider.spec.policyVersion &&
-            secrets.read(connection.secretRef).contentEquals(DEMO.encodeToByteArray()) && provider.validate()
+        val spec = adapter.spec
+        if (!ProviderAdmission.permitsDemo(spec) || connection.providerId != spec.providerId ||
+            connection.policyVersion != spec.policyVersion) return false
+        val encryptedDemo = try {
+            secrets.read(connection.secretRef)
+        } catch (_: FileNotFoundException) {
+            return false
+        } catch (_: GeneralSecurityException) {
+            return false
+        }
+        return encryptedDemo.contentEquals(secret.encodeToByteArray()) && adapter.validate()
     }
 
     suspend fun remove(id: String) = changes.withLock {
@@ -80,8 +100,9 @@ internal class ClientRepository(
         val connection = checkNotNull(prefs.activeConnection.first())
         check(verified(connection))
         val target = selected ?: prefs.model(connection).first()
+        val provider = checkNotNull(provider)
         val model = provider.catalog().single { it.canChat && it.modelId == target }
-        check(dao.models(connection).first().any { it.modelId == target })
+        check(dao.hasModel(connection, model.modelId))
         val now = System.currentTimeMillis()
         val id = UUID.randomUUID().toString()
         dao.insert(Conversation(id, "新会话", provider.spec.providerId, connection, model.modelId, now, now))
@@ -104,5 +125,4 @@ internal class ClientRepository(
         if (all) prefs.reset() else prefs.open(null)
     }
 
-    private companion object { const val DEMO = "synthetic-demo" }
 }

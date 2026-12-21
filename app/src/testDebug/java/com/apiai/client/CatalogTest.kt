@@ -30,9 +30,13 @@ class CatalogTest {
         val key = KeyGenerator.getInstance("AES").generateKey()
         val folder = File(app.noBackupFilesDir, "catalog")
         val secrets = PrivateStore(folder) { key }
-        val blocked = ClientRepository(db, prefs, secrets, MockProvider(permitted = false))
+        val blocked = ClientRepository(db, prefs, secrets, MockProvider(permitted = false), "synthetic-demo")
         assertTrue(runCatching { blocked.connect() }.isFailure)
         assertFalse(folder.exists())
+        assertTrue(db.client().connections().first().isEmpty())
+
+        val absent = ClientRepository(db, prefs, secrets, provider = null)
+        assertTrue(runCatching { absent.connect() }.isFailure)
         assertTrue(db.client().connections().first().isEmpty())
 
         val defaults = MockProvider().catalog()
@@ -41,7 +45,7 @@ class CatalogTest {
         val repo = ClientRepository(db, prefs, secrets, MockProvider(directory = {
             check(!error)
             directory
-        }))
+        }), "synthetic-demo")
         repo.connect()
         val id = checkNotNull(prefs.activeConnection.first())
         val first = repo.create()
@@ -72,6 +76,9 @@ class CatalogTest {
         repo.remove(other)
         assertTrue(repo.dao.models(other).first().isEmpty())
         assertNotNull(repo.dao.conversation(first))
+        assertNotNull(absent.dao.conversation(first))
+        assertFalse(absent.verified(id))
+        assertTrue(runCatching { absent.create() }.isFailure)
         db.close()
     }
 }

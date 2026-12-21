@@ -1,10 +1,17 @@
 package com.apiai.client.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -13,18 +20,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.apiai.client.ui.design.*
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.apiai.client.data.database.expired
 import com.apiai.client.BuildConfig
 import com.apiai.client.R
-import com.apiai.client.data.repository.Appearance
 import com.apiai.client.presentation.ClientViewModel
-import java.text.DateFormat
-import java.util.Date
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ClientNavigation(vm: ClientViewModel) {
     val nav = rememberNavController()
@@ -35,7 +43,16 @@ internal fun ClientNavigation(vm: ClientViewModel) {
     LaunchedEffect(vm) {
         vm.notice.collect { messages.showSnackbar(context.getString(it)) }
     }
+    var showModels by rememberSaveable { mutableStateOf(false) }
+    var manualAnnouncement by rememberSaveable { mutableStateOf(false) }
+    var autoDismissed by rememberSaveable { mutableStateOf(false) }
+    val unread by vm.announcementUnread.collectAsStateWithLifecycle()
     fun go(route: String) {
+        if (route == "models") {
+            showModels = true
+            return
+        }
+        showModels = false
         nav.navigate(route) {
             if (route == "chat" || route == "onboarding") {
                 popUpTo(nav.graph.id)
@@ -45,8 +62,34 @@ internal fun ClientNavigation(vm: ClientViewModel) {
     }
     val destination by nav.currentBackStackEntryAsState()
     val route = destination?.destination?.route
+    val automaticAnnouncement = unread && route == "chat" && !autoDismissed && !showModels
+    if (manualAnnouncement || automaticAnnouncement) {
+        Announcement {
+            if (unread) vm.acknowledgeAnnouncement()
+            autoDismissed = true
+            manualAnnouncement = false
+        }
+    }
+    if (showModels) {
+        BoxWithConstraints {
+            val modeledContent: @Composable () -> Unit = { Models(vm, ::go) }
+            if (maxWidth >= ExpandedWidth) {
+                Dialog(onDismissRequest = { showModels = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                    Surface(Modifier.widthIn(max = 460.dp).fillMaxWidth(.92f).heightIn(max = 560.dp),
+                        shape = DialogShape, color = MaterialTheme.colorScheme.surface) {
+                        modeledContent()
+                    }
+                }
+            } else {
+                ModalBottomSheet(onDismissRequest = { showModels = false }) {
+                    Box(Modifier.heightIn(max = 560.dp)) { modeledContent() }
+                }
+            }
+        }
+    }
     Scaffold(
         snackbarHost = { SnackbarHost(messages) },
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             if (route != null && route != "chat" && route != "onboarding" && nav.previousBackStackEntry != null) {
                 IconButton(onClick = { nav.popBackStack() }, modifier = Modifier.statusBarsPadding()) {
@@ -60,7 +103,13 @@ internal fun ClientNavigation(vm: ClientViewModel) {
         if (entry == null) {
             Box(modifier, contentAlignment = Alignment.Center) { Text(stringResource(R.string.loading)) }
         } else {
-            NavHost(nav, entry, modifier) {
+            NavHost(
+                nav, entry, modifier,
+                enterTransition = { fadeIn(tween(Motion.Route)) + slideInHorizontally(tween(Motion.Route)) { it / 32 } },
+                exitTransition = { fadeOut(tween(Motion.Route)) + slideOutHorizontally(tween(Motion.Route)) { -it / 32 } },
+                popEnterTransition = { fadeIn(tween(Motion.Route)) + slideInHorizontally(tween(Motion.Route)) { -it / 32 } },
+                popExitTransition = { fadeOut(tween(Motion.Route)) + slideOutHorizontally(tween(Motion.Route)) { it / 32 } },
+            ) {
                 composable("onboarding") {
                     ScrollingList(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -69,10 +118,19 @@ internal fun ClientNavigation(vm: ClientViewModel) {
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         item { Text(stringResource(R.string.brand), style = MaterialTheme.typography.headlineSmall) }
-                        item { Text(stringResource(R.string.mock_notice), color = MaterialTheme.colorScheme.primary) }
-                        item { Text(stringResource(R.string.no_provider)) }
-                        item { Text(stringResource(R.string.privacy)) }
+                        if (vm.demoEnabled) item { Text(stringResource(R.string.mock_notice), color = MaterialTheme.colorScheme.primary) }
                         item {
+                            Panel {
+                                Text(stringResource(R.string.onboarding_title), style = MaterialTheme.typography.titleLarge)
+                                Text(stringResource(R.string.no_provider))
+                                Text(stringResource(R.string.qualification), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        item {
+                            Text(stringResource(if (vm.demoEnabled) R.string.privacy else R.string.local_privacy))
+                        }
+                        if (!vm.demoEnabled) item { Link(R.string.providers) { go("providers") } }
+                        if (vm.demoEnabled) item {
                             Button(enabled = !busy, onClick = { vm.connect { go("chat") } }) {
                                 Text(stringResource(if (busy) R.string.connecting_demo else R.string.enter))
                             }
@@ -82,22 +140,15 @@ internal fun ClientNavigation(vm: ClientViewModel) {
                     }
                 }
                 composable("chat") {
-                    BoxWithConstraints(Modifier.fillMaxSize()) {
-                        val expanded = maxWidth >= 840.dp
-                        Row {
-                            if (expanded) Surface(
-                                modifier = Modifier.width(300.dp).fillMaxHeight(),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                            ) { History(vm, ::go) }
-                            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-                                Box(Modifier.widthIn(max = 840.dp)) { Chat(vm, expanded, ::go) }
-                            }
-                        }
-                    }
+                    ChatWorkspace(vm, ::go)
                 }
                 composable("history") { History(vm, ::go) }
-                composable("settings") { Settings(vm, ::go) }
-                composable("models") { Models(vm, ::go) }
+                composable("settings") {
+                    Settings(vm, ::go, announce = { manualAnnouncement = true }, onDataCleared = {
+                        autoDismissed = false
+                        manualAnnouncement = false
+                    })
+                }
                 composable("providers") { Providers(vm, ::go) }
             }
         }
@@ -105,8 +156,64 @@ internal fun ClientNavigation(vm: ClientViewModel) {
 }
 
 @Composable
+private fun ChatWorkspace(vm: ClientViewModel, go: (String) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth >= ExpandedWidth) {
+            Row {
+                Surface(
+                    modifier = Modifier.width(SideWidth).fillMaxHeight(),
+                    color = MaterialTheme.colorScheme.surface,
+                ) { History(vm, go) }
+                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                    Box(Modifier.widthIn(max = ReadingWidth)) { Chat(vm, true, go) }
+                }
+            }
+        } else {
+            val drawer = rememberDrawerState(DrawerValue.Closed)
+            val scope = rememberCoroutineScope()
+            BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
+            ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = drawer.isOpen, drawerContent = {
+                ModalDrawerSheet(Modifier.widthIn(max = 320.dp).fillMaxWidth(.88f)) {
+                    History(vm) { route ->
+                        scope.launch { drawer.close() }
+                        go(route)
+                    }
+                }
+            }) {
+                Chat(vm, false) { route ->
+                    if (route == "history") scope.launch { drawer.open() } else go(route)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun Panel(content: @Composable ColumnScope.() -> Unit) {
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = PanelShape) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    }
+}
+
+@Composable
+private fun Announcement(dismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(R.string.announcement_title, BuildConfig.VERSION_NAME)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.announcement_layout))
+                Text(stringResource(R.string.announcement_offline))
+            }
+        },
+        confirmButton = { Link(R.string.acknowledge, dismiss) },
+    )
+}
+
+@Composable
 internal fun Link(label: Int, click: () -> Unit) {
-    TextButton(onClick = click, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(label)) }
+    TextButton(onClick = click, modifier = Modifier.heightIn(min = TouchTarget)) { Text(stringResource(label)) }
 }
 
 @Composable
@@ -120,137 +227,4 @@ internal fun Confirm(label: Int, explanation: Int = R.string.irreversible, accep
         dismissButton = { Link(R.string.cancel) { show = false } },
         confirmButton = { Link(R.string.confirm) { show = false; accept() } },
     )
-}
-
-@Composable
-internal fun History(vm: ClientViewModel, go: (String) -> Unit) {
-    val rows by vm.history.collectAsStateWithLifecycle()
-    val query by vm.search.collectAsStateWithLifecycle()
-    val active by vm.active.collectAsStateWithLifecycle()
-    val dateFormat = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
-    ScrollingList(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Text(stringResource(R.string.history), style = MaterialTheme.typography.titleLarge) }
-        item {
-            Link(R.string.new_chat) {
-                if (active == null) go("providers") else vm.newChat { go("chat") }
-            }
-        }
-        item {
-            OutlinedTextField(query.first, vm::filter, Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.search)) }, singleLine = true)
-        }
-        if (rows.isEmpty()) item { Text(stringResource(R.string.empty)) }
-        items(rows, key = { it.id }) { row ->
-            var editing by rememberSaveable { mutableStateOf(false) }
-            Card(
-                onClick = { vm.open(row.id) { go("chat") } },
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            ) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(row.title, style = MaterialTheme.typography.titleMedium)
-                    Text(dateFormat.format(Date(row.updatedAt)), style = MaterialTheme.typography.bodySmall)
-                    FlowRow {
-                        Link(R.string.rename) { editing = true }
-                        Confirm(R.string.remove) { vm.delete(row.id) }
-                    }
-                }
-            }
-            if (editing) {
-                var name by rememberSaveable { mutableStateOf(row.title) }
-                AlertDialog(
-                    onDismissRequest = { editing = false },
-                    title = { Text(stringResource(R.string.rename)) },
-                    text = { OutlinedTextField(name, { name = it }, singleLine = true) },
-                    confirmButton = {
-                        TextButton(onClick = { vm.rename(row.id, name); editing = false }, enabled = name.isNotBlank()) {
-                            Text(stringResource(R.string.confirm))
-                        }
-                    },
-                    dismissButton = { Link(R.string.cancel) { editing = false } },
-                )
-            }
-        }
-        if (rows.size == query.second) item { Link(R.string.more, vm::more) }
-        item { Link(R.string.settings) { go("settings") } }
-    }
-}
-
-@Composable
-private fun Settings(vm: ClientViewModel, go: (String) -> Unit) {
-    val theme by vm.theme.collectAsStateWithLifecycle()
-    ScrollingList(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text(stringResource(R.string.settings), style = MaterialTheme.typography.titleLarge) }
-        item { Link(R.string.providers) { go("providers") } }
-        item { Text(stringResource(R.string.theme)) }
-        item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Appearance.entries.forEach { option ->
-                    val label = when (option) {
-                        Appearance.SYSTEM -> R.string.system
-                        Appearance.DARK -> R.string.dark
-                        Appearance.LIGHT -> R.string.light
-                    }
-                    FilterChip(theme == option, { vm.theme(option) }, { Text(stringResource(label)) })
-                }
-            }
-        }
-        item {
-            Confirm(R.string.clear_history) {
-                vm.clear(false) { go("history") }
-            }
-        }
-        item { Confirm(R.string.clear_data) { vm.clear(true) { go("onboarding") } } }
-        item { Text(stringResource(R.string.about, BuildConfig.VERSION_NAME)) }
-        item { Text(stringResource(R.string.privacy)) }
-    }
-}
-
-@Composable
-private fun Models(vm: ClientViewModel, go: (String) -> Unit) {
-    val active by vm.active.collectAsStateWithLifecycle()
-    val models by vm.models.collectAsStateWithLifecycle()
-    val selected by vm.selected.collectAsStateWithLifecycle()
-    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
-    val failed by vm.refreshFailed.collectAsStateWithLifecycle()
-    val rows = models.filter { it.connectionId == active }
-    ScrollingList(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text(stringResource(R.string.models), style = MaterialTheme.typography.titleLarge) }
-        item { Link(if (refreshing) R.string.stop_refresh else R.string.refresh, vm::refresh) }
-        if (active == null) item { Link(R.string.providers) { go("providers") } }
-        else if (failed == active) item { Text(stringResource(R.string.refresh_error)) }
-        if (rows.any { it.expired(System.currentTimeMillis()) }) item { Text(stringResource(R.string.stale)) }
-        if (rows.isEmpty()) item { Text(stringResource(R.string.no_models)) }
-        if (selected != null && rows.none { it.modelId == selected }) item { Text(stringResource(R.string.retired)) }
-        items(rows, key = { it.modelId }) { model ->
-            Card(modifier = Modifier.fillMaxWidth(), onClick = { vm.choose(model.modelId) { go("chat") } }) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(model.label, style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.text_only))
-                    if (model.modelId == selected) Text(stringResource(R.string.current))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Providers(vm: ClientViewModel, go: (String) -> Unit) {
-    val connections by vm.connections.collectAsStateWithLifecycle()
-    val active by vm.active.collectAsStateWithLifecycle()
-    ScrollingList(contentPadding = PaddingValues(16.dp)) {
-        item { Text(stringResource(R.string.providers), style = MaterialTheme.typography.titleLarge) }
-        item { Text(stringResource(R.string.no_provider)) }
-        item { Link(R.string.add) { vm.connect { go("chat") } } }
-        items(connections, key = { it.id }) { row ->
-            Text(row.aliasLabel)
-            if (row.id == active) Text(stringResource(R.string.current))
-            FlowRow {
-                if (row.id != active) Link(R.string.select) { vm.select(row.id) { go("models") } }
-                else Link(R.string.models) { go("models") }
-                Link(R.string.verify) { vm.verify(row.id) }
-                Confirm(R.string.disconnect, R.string.keep_history) { vm.remove(row.id) }
-            }
-        }
-    }
 }

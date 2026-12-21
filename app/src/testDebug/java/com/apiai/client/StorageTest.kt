@@ -31,7 +31,7 @@ class StorageTest {
         val folder = File(context.noBackupFilesDir, "demo")
         val store = PrivateStore(folder) { key }
         val first = open()
-        val repo = ClientRepository(first, prefs, store, MockProvider())
+        val repo = ClientRepository(first, prefs, store, MockProvider(), "synthetic-demo")
         repo.connect()
         val connection = checkNotNull(prefs.activeConnection.first())
         val id = repo.create()
@@ -49,11 +49,15 @@ class StorageTest {
         repo.dao.draft(id, "草稿")
         repo.dao.rename(id, "合成标题", 123)
         prefs.setTheme(Appearance.DARK)
+        assertFalse(prefs.hasAcknowledgedAnnouncement("1.0.0").first())
+        prefs.acknowledgeAnnouncement("1.0.0")
         first.close()
 
         val reopened = open()
-        val client = ClientRepository(reopened, Preferences(context), store, MockProvider())
+        val client = ClientRepository(reopened, Preferences(context), store, MockProvider(), "synthetic-demo")
         assertEquals(Appearance.DARK, client.prefs.appearance.first())
+        assertTrue(client.prefs.hasAcknowledgedAnnouncement("1.0.0").first())
+        assertFalse(client.prefs.hasAcknowledgedAnnouncement("1.0.1").first())
         assertEquals(id, client.prefs.lastConversation.first())
         assertEquals("草稿", client.dao.history("标题", 10).first().single().draft)
         assertTrue(client.verified(connection))
@@ -65,6 +69,7 @@ class StorageTest {
         assertTrue(client.dao.history("", 10).first().isEmpty())
         client.clear(true)
         assertEquals(Appearance.SYSTEM, prefs.appearance.first())
+        assertFalse(prefs.hasAcknowledgedAnnouncement("1.0.0").first())
         reopened.close()
     }
 }

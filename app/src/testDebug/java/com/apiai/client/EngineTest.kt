@@ -5,6 +5,7 @@ import com.apiai.client.data.database.*
 import com.apiai.client.data.provider.*
 import com.apiai.client.data.repository.ClientRepository
 import com.apiai.client.data.repository.Preferences
+import com.apiai.client.data.repository.RoomChatStore
 import com.apiai.client.data.secrets.PrivateStore
 import com.apiai.client.domain.engine.*
 import com.apiai.client.domain.model.*
@@ -30,12 +31,12 @@ class EngineTest {
         val store = PrivateStore(File(app.noBackupFilesDir, "demo")) { key }
         val prefs = Preferences(app)
         fun client(outcome: Outcome, interval: Long = 0) =
-            ClientRepository(db, prefs, store, MockProvider(outcome, interval = interval))
+            ClientRepository(db, prefs, store, MockProvider(outcome, interval = interval), "synthetic-demo")
         val repo = client(Outcome.APPROVE)
         repo.connect()
         val id = repo.create()
         val dao = repo.dao
-        val engine = ChatEngine(repo, this)
+        val engine = ChatEngine(RoomChatStore(repo), this)
         suspend fun waitForIdle(target: ChatEngine) {
             withTimeout(10000) { target.active.first { it == null } }
             assertTrue(dao.unfinished().isEmpty())
@@ -63,7 +64,7 @@ class EngineTest {
         dao.draft(id, "保留")
         for ((outcome, expected) in listOf(Outcome.REFUSE to "FILTERED",
             Outcome.DISCONNECT to "INTERRUPTED", Outcome.FAIL to "FAILED")) {
-            val test = ChatEngine(client(outcome), this)
+            val test = ChatEngine(RoomChatStore(client(outcome)), this)
             test.send(id, "合成")
             waitForIdle(test)
             val answer = dao.recent(id, 1).single()
@@ -71,7 +72,7 @@ class EngineTest {
             assertEquals("", answer.approvedText)
             assertEquals("保留", dao.conversation(id)?.draft)
         }
-        val slow = ChatEngine(client(Outcome.APPROVE, 5000), this)
+        val slow = ChatEngine(RoomChatStore(client(Outcome.APPROVE, 5000)), this)
         slow.send(id, "取消")
         withTimeout(4000) { while (dao.unfinished().isEmpty()) delay(10) }
         slow.stopAndWait()

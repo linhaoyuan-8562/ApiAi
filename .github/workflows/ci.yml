@@ -23,7 +23,7 @@ jobs:
       - uses: gradle/actions/wrapper-validation@41ad77ca97e46ee2e825d5e6b9a95d8169fcc44c # v4.4.2
       - uses: gradle/actions/setup-gradle@41ad77ca97e46ee2e825d5e6b9a95d8169fcc44c # v4.4.2
       - run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease
-      - name: Verify mock APK and schema
+      - name: Verify variant boundaries and Room schema
         run: |
           apk=app/build/outputs/apk/debug/app-debug.apk
           tools="$ANDROID_HOME/build-tools/35.0.0"
@@ -35,6 +35,11 @@ jobs:
           test -z "$(git status --porcelain -- app/schemas)"
           release=app/build/outputs/apk/release/app-release-unsigned.apk
           "$tools/aapt" dump permissions "$release" > "$RUNNER_TEMP/release-permissions.txt"
+          "$tools/aapt" dump badging "$release" > "$RUNNER_TEMP/release-metadata.txt"
+          grep -E "^package: name='com[.]apiai[.]client' versionCode='([2-9]|[1-9][0-9]+)'" "$RUNNER_TEMP/release-metadata.txt"
+          if grep -E "^package: .*versionName='[^']*-(internal|mock)" "$RUNNER_TEMP/release-metadata.txt"; then
+            exit 1
+          fi
           if grep -Eq 'android.permission.(INTERNET|REQUEST_INSTALL_PACKAGES)' "$RUNNER_TEMP/release-permissions.txt"; then
             exit 1
           fi

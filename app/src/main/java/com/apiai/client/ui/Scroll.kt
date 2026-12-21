@@ -1,6 +1,9 @@
 package com.apiai.client.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.PaddingValues
+import com.apiai.client.ui.design.Motion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -30,9 +33,15 @@ internal fun ScrollingList(
 ) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val color = if (dark) Color(0x999CA5B0) else Color(0x8876818F)
+    val thumbAlpha = animateFloatAsState(
+        if (state.isScrollInProgress) 1f else 0f,
+        tween(if (state.isScrollInProgress) 70 else Motion.ScrollFade),
+        label = "scrollThumb",
+    )
     LazyColumn(
         modifier.drawWithContent {
             drawContent()
+            if (thumbAlpha.value == 0f) return@drawWithContent
             if (!state.canScrollForward && !state.canScrollBackward) return@drawWithContent
             val info = state.layoutInfo
             val visible = info.visibleItemsInfo
@@ -49,7 +58,7 @@ internal fun ScrollingList(
             }
             val y = (size.height - height) * if (reverseLayout) 1 - fraction else fraction
             val width = 4.dp.toPx()
-            drawRoundRect(color, Offset(size.width - width, y), Size(width, height), CornerRadius(width / 2))
+            drawRoundRect(color.copy(alpha = color.alpha * thumbAlpha.value), Offset(size.width - width, y), Size(width, height), CornerRadius(width / 2))
         },
         state = state,
         reverseLayout = reverseLayout,

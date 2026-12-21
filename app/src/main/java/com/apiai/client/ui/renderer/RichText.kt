@@ -26,9 +26,9 @@ import kotlinx.coroutines.withContext
 private val keywords = Regex("""\b(val|var|fun|if|else|return|true|false|null|class|def|const|let)\b""")
 
 @Composable
-internal fun RichText(source: String) {
+internal fun RichText(source: String, cache: RenderCache) {
     val blocks by produceState<List<Block>>(emptyList(), source) {
-        value = withContext(Dispatchers.Default) { parseBlocks(source) }
+        value = withContext(Dispatchers.Default) { cache.blocks(source) }
     }
     val uri = LocalUriHandler.current
     var target by remember { mutableStateOf<String?>(null) }
