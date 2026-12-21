@@ -34,3 +34,4 @@
 - D12 保留 Room v1、原 applicationId 和历史提交，versionCode 由 1 递增至 2；Debug 明确标内部验收。
 - D13 生产变体冻结真实服务，移除合成实现；正式 APK 通过 GitHub Releases 分发。
 - D14 远端 CI JDK 改用 runner 可用的 21.0.13。云端基线以 Temurin 21.0.8+9 核验。
+- D15 GitHub runner 缺少 sdkmanager 时，从 Google 安装并核对 Android CLI Tools 12.0 SHA-256，沿用已接受的 Android SDK 许可。

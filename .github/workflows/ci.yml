@@ -19,7 +19,33 @@ jobs:
           distribution: temurin
           java-version: '21.0.13'
       - name: Install Android SDK components
-        run: sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools"
+        run: |
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$RUNNER_TEMP/apiai-android}}"
+          mkdir -p "$sdk_root"
+          if command -v sdkmanager >/dev/null; then
+            sdk_manager="$(command -v sdkmanager)"
+          else
+            cmdline="$RUNNER_TEMP/apiai-commandline"
+            mkdir -p "$cmdline"
+            curl --fail --silent --show-error --location --retry 2 \
+              https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip \
+              --output "$cmdline/tools.zip"
+            printf '%s  %s\n' 2d2d50857e4eb553af5a6dc3ad507a17adf43d115264b1afc116f95c92e5e258 "$cmdline/tools.zip" | sha256sum -c -
+            unzip -q "$cmdline/tools.zip" -d "$cmdline"
+            sdk_manager="$cmdline/cmdline-tools/bin/sdkmanager"
+          fi
+          python3 - "$sdk_manager" "$sdk_root" <<'PYTHON'
+          import subprocess
+          import sys
+          manager, root = sys.argv[1:]
+          subprocess.run(
+              [manager, f"--sdk_root={root}", "platforms;android-36", "build-tools;35.0.0"],
+              input="y\n" * 128, text=True, check=True,
+          )
+          PYTHON
+          test -f "$sdk_root/platforms/android-36/android.jar"
+          test -x "$sdk_root/build-tools/35.0.0/aapt"
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk_root" "$sdk_root" >> "$GITHUB_ENV"
       - uses: gradle/actions/wrapper-validation@41ad77ca97e46ee2e825d5e6b9a95d8169fcc44c # v4.4.2
       - uses: gradle/actions/setup-gradle@41ad77ca97e46ee2e825d5e6b9a95d8169fcc44c # v4.4.2
       - run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease
