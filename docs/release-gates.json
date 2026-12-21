@@ -3,7 +3,7 @@
   "G2": {"status": "BLOCKED", "evidence": "See provider-review.md and status.md for unresolved release risks"},
   "G3": {"status": "PASS", "evidence": "Owner confirmed docs/design/v1-ui-review.html in the upgrade conversation"},
   "G4": {"status": "BLOCKED", "evidence": "Real-provider path requires admission"},
-  "G5": {"status": "NOT_RUN", "evidence": ""},
+  "G5": {"status": "BLOCKED", "evidence": "Cloud build and 16 tests passed. Device migration, accessibility and performance evidence pending in test-results.md"},
   "G6": {"status": "NOT_RUN", "evidence": ""},
   "G7": {"status": "BLOCKED", "evidence": "Production signing, license, device and provider verification outstanding"}
 }

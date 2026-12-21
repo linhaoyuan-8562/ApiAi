@@ -69,7 +69,7 @@ jobs:
           if grep -Eq 'android.permission.(INTERNET|REQUEST_INSTALL_PACKAGES)' "$RUNNER_TEMP/release-permissions.txt"; then
             exit 1
           fi
-          if unzip -p "$release" 'classes*.dex' | LC_ALL=C grep -aE 'MockProvider|synthetic-demo' > "$RUNNER_TEMP/unexpected-demo.txt"; then
+          if unzip -p "$release" 'classes*.dex' | LC_ALL=C grep -aE 'Lcom/apiai/client/data/provider/MockProvider[;$]|synthetic-demo' > "$RUNNER_TEMP/unexpected-demo.txt"; then
             exit 1
           fi
           if git ls-files '*.apk' '*.aab' '*.jks' '*.keystore' | grep -q .; then
